@@ -71,6 +71,7 @@ Your R package is its *own* Git repository; this dissertation repo merely **poin
 | Bibliography | `<chapters>/references.bib` |
 | Thesis formatting (margins, fonts, spacing, front pages) | a profile in `<chapters>/profiles/` (see `THESIS-CLS-README.md`); the class in `<chapters>/thesis-class/` is copied from the registry, not edited |
 | Title page details (degree, department, committee) | the `thesis:` block in `<chapters>/_quarto.yml` |
+| A statement of how AI contributed to the dissertation, if your institution or committee asks for one | `<chapters>/ai-contribution-statement.qmd`: a draft with prompts to replace. It is in no build, PDF or web, until you list it under `appendices:` in `<chapters>/_quarto.yml` (the file says how) |
 | Methodology R code | `packages/r-packages/<your package>/R/` (R-package dissertations only) |
 | Your sources and materials | `raw/` — then run `/ingest` |
 | Your knowledge base | `wiki/` — the AI maintains it from `raw/`; you own it (see `KNOWLEDGE.md`) |
@@ -92,6 +93,14 @@ After editing `dataimago-spec.yaml`, push to `main`; an automated step keeps the
 ## Adding committee members + advisor
 
 With the house thesis class, the names on the committee page come from the `thesis:` block in `<chapters>/_quarto.yml`: your chair under `advisors:`, the other members under `committee:`. dissertation.ai filled it in from your interview answers. Edit the names there, then commit and push the repository that holds that file: when dissertation.ai created a new R package for you, that is the package (then commit the updated submodule pointer here); otherwise this one. `dataimago-spec.yaml`'s `advisors` block keeps a record of your interview answers; changing it does not change the names in the PDF. A `vendored` class has no `thesis:` block (do not add one): the names are set the way that class asks, so open the class file beside `<chapters>/_quarto.yml` (the `.cls` whose name, without `.cls`, is `documentclass` there) and use the entries it defines.
+
+dissertation.ai wrote only what you told it into that block, so the PDF leaves these out until you add them there. The thesis builds without them; your institution may require them, so check its formatting guide before you submit.
+
+- **Your department.** The interview does not ask for it: add a `department:` line.
+- **Each person's title** ("Professor", "Associate Professor"). The interview asks for names only: add `title:` to a person's line.
+- **Committee members**, if you named none: add them under `committee:`. Until then the committee page lists your advisor alone.
+- **The field of your degree**, if the program you gave did not name one: `field:` under `degree:`.
+- **Your acknowledgments**, and a dedication if you want one: `<chapters>/chapters/00-front-matter.qmd`.
 
 ## Additional information (fill in over time)
 
