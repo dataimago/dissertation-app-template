@@ -120,17 +120,17 @@ web page or text file with no page numbers: cite by section heading, as the CU
 profile does.
 
 Write `<id>.yaml` in the `profiles/` folder beside the chapters (the folder that holds the book's `_quarto.yml`; the registry's own `profiles/` has the same shape), chosen by
-the book folder the `thesis-build` skill's "Where things are" gives (`source.quartoHome`):
-`<book folder>/profiles/<id>.yaml`. With `repo: app` (no R package, or an existing R
-package, which is never written in) or `referenced`, that is `thesis/profiles/<id>.yaml`
-in this repository; with `repo: package` (a new R package) it is
-`<submodulePath>/ui/www/profiles/<id>.yaml`, `<submodulePath>` being
-`source.rPackage.submodulePath`, inside the package's own repository, so ask the author
-first. Only those two book folders are built; for any other, "Where things are" names no
-folder: draft nothing, and tell the author the message in
-`src/copy/unsupported-book-folder.txt`. A spec without
-`source.quartoHome`, or with a `source.rPackage.quartoRoot`, predates the beta: draft
-nothing, and tell the author the message in `src/copy/predates-beta.txt`. Start a **new** file with `id: <id>`, `extends: house` and the shape in spec
+the book folder: `<book folder>/profiles/<id>.yaml`. **Run `node tools/book-home.mjs` from the
+repository root before you write anything, and use what it prints** (`AGENTS.md`; the
+`thesis-build` skill's "Where things are"): `<book folder>` is the folder on its
+`book folder:` line, never one worked out from `dataimago-spec.yaml`. With `home: app`
+(no R package, or an existing R package, which is never written in) or
+`home: referenced`, the book is in this repository; with `home: package` (a new R
+package) it is inside the package's own repository, the submodule at the folder the
+`package folder:` line names (`<package folder>` in Step 6), so ask the author first.
+If the command prints `no book folder: …`, draft nothing and tell the author the
+message after the colon; if it does not run, draft nothing and tell the author the
+message in `src/copy/book-home-not-run.txt`. Start a **new** file with `id: <id>`, `extends: house` and the shape in spec
 section 6.3; do not copy `profiles/house.yaml` into it. A copy would pre-fill every
 house default as if the guide had chosen it, and `check_profile.py` rejects a field
 that is both set and listed under `unstated`. Read `profiles/house.yaml` (the
@@ -263,7 +263,7 @@ commands as text with `<id>` and the paths filled in.
 If Step 4 did not write `<id>.cfg` (no `texlua` or `quarto`), drop the `.cfg` path
 from the `git add` lines below; `git add` of a missing file fails.
 
-A book in this repository (`quartoHome.repo` `app` or `referenced`), from the
+A book in this repository (`home: app` or `home: referenced`), from the
 repository root:
 
 ```sh
@@ -274,27 +274,28 @@ git push -u origin profile/<id>
 gh pr create --title "thesis-format: <institution> profile" --body "Profile from the formatting guide; checked against it."
 ```
 
-A book in a new R package (`quartoHome.repo: package`; take `<package owner>/<package repo>` from `source.rPackage.submoduleUrl` in
-`dataimago-spec.yaml`, or from `git -C <submodulePath> remote get-url origin`; never guess it
-from the author's username): first the profile inside the package's own repository, at
-`<submodulePath>` (`source.rPackage.submodulePath`, the same folder as Step 3), as its own
-branch and pull request:
+A book in a new R package (`home: package`). `<package folder>` is the folder on the
+`package folder:` line `node tools/book-home.mjs` prints (the same run as Step 3); take it from there and
+nowhere else. Take `<package owner>/<package repo>` from
+`git -C <package folder> remote get-url origin`, or from `source.rPackage.submoduleUrl` in
+`dataimago-spec.yaml`; never guess it from the author's username. First the profile
+inside the package's own repository, as its own branch and pull request:
 
 ```sh
-git -C <submodulePath> switch -c profile/<id>
-git -C <submodulePath> add ui/www/profiles/<id>.yaml ui/www/profiles/<id>.cfg
-git -C <submodulePath> commit -m "thesis-format: <institution> profile"
-git -C <submodulePath> push -u origin profile/<id>
+git -C <package folder> switch -c profile/<id>
+git -C <package folder> add ui/www/profiles/<id>.yaml ui/www/profiles/<id>.cfg
+git -C <package folder> commit -m "thesis-format: <institution> profile"
+git -C <package folder> push -u origin profile/<id>
 gh pr create --repo <package owner>/<package repo> --head profile/<id> --title "thesis-format: <institution> profile" --body "Profile from the formatting guide; checked against it."
 ```
 
 After the author has merged that pull request, update the submodule pointer here:
 
 ```sh
-git -C <submodulePath> fetch origin
-git -C <submodulePath> checkout "$(git -C <submodulePath> symbolic-ref --short refs/remotes/origin/HEAD)"
+git -C <package folder> fetch origin
+git -C <package folder> checkout "$(git -C <package folder> symbolic-ref --short refs/remotes/origin/HEAD)"
 git switch -c profile/<id>-pointer
-git add <submodulePath>
+git add <package folder>
 git commit -m "Update <source.rPackage.name> to include the <institution> profile"
 git push -u origin profile/<id>-pointer
 gh pr create --title "Update <source.rPackage.name> pointer" --body "Points at the merged profile."

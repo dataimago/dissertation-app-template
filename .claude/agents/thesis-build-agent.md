@@ -30,8 +30,9 @@ formatting in ways that violate it to make an error go away.
        set up yet and offer "Setting up a shipped profile"; go on only after a yes.
      - *Setup or update*, only after that yes or when the author asked for it. The
        book folder is the one the `thesis-build` skill's "Where things are"
-       gives, from `source.quartoHome` (none for a repository from before the beta:
-       say the message in `src/copy/predates-beta.txt` and stop). If
+       gives: run `node tools/book-home.mjs` from the repository root and use the folder on its
+       `book folder:` line (if it prints `no book folder: …`, say the message after
+       the colon and stop; never work the folder out from the spec). If
        `<book folder>/thesis-class/sync.py` does not exist, stop and do not touch
        `_quarto.yml`: a shipped profile needs the house class (`thesis-build`, "Where things are", **No `thesis-class/`**).
        Otherwise look up `vertical.dissertation.institution.name` in the
