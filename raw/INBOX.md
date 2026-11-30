@@ -7,7 +7,7 @@ Nothing needs renaming or sorting; that is what `/ingest` does.
 
 Then open this repository in an AI-enabled editor and run **`/ingest`**. It will:
 
-- sort everything into `raw/<category>/` (manuscript, code, references, data …),
+- sort everything into `raw/<category>/` (your finished dissertation, your drafts, code, references, data …),
 - keep anything private out of git (`raw/private/`, gitignored) and tell you,
 - write `raw/MANIFEST.md` — what was kept, what was set aside, and why,
 - build the knowledge base in `wiki/` from all of it, and
@@ -26,6 +26,11 @@ found such material, but git history is not undone by a later move.
 
 Nothing in `raw/inbox/` is read by anything until you run `/ingest`. When
 `/ingest` finishes, it should be empty again (apart from `.dataimago-keep`).
+If `/ingest` could not tell what a file is, it leaves the file here and asks
+you about it in its report. `npm run ingest:check` lists every file still in
+the inbox and stays red until each has a place, so nothing waits here
+unnoticed. Two things may stay: build leftovers (`.aux`, `.log`, `.DS_Store`
+…) and a file too large for git, which `raw/MANIFEST.md` records as such.
 
 **No repository yet?** The same instructions work as a stand-alone prompt in
 any capable AI session over the folder on your own machine:

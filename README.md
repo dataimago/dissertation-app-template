@@ -24,8 +24,8 @@ The `--recursive` flag also pulls in your linked R package (with a new R package
 
 **3. Build your knowledge base — the first thing to do in a fresh clone.** Open this folder with your AI. In Claude Code, run **`/ingest`**; in any other tool (Codex, opencode, Cursor, ChatGPT with folder access), ask it: *"Read `.claude/skills/ingest/SKILL.md` and follow it."* Either way it is the same procedure. It reads everything under `raw/` and builds `wiki/` from it: one page per source, the synthesis pages, and a report of what it read, what it inferred, and what is still missing. The AI in this repository works *from* that knowledge base; nothing else here depends on it being clever in a single conversation.
 
-- **Brought a finished dissertation, a folder of code, reports, data?** If it might contain anything private (names, addresses, identifiers), check this repository's visibility **first** (it is shown beside the repository's name on GitHub); if it does not say "Private", make it private (Settings → General → Danger Zone → Change visibility). Then copy all of it into `raw/inbox/` — as it is, no sorting; the inbox is gitignored, so nothing is committed until `/ingest` has sorted it — and run `/ingest`. It sorts everything, keeps anything private out of git (`raw/private/`, and it will tell you if it found any), and writes `raw/MANIFEST.md`. Then run **`/import-manuscript`**: it turns your dissertation's sources (`.tex`, `.Rnw`, `.docx`; PDF as a last resort) into editable chapters, as **version 1.0** — the originals in `raw/manuscript/` stay locked and untouched.
-- **Started fresh at dissertation.ai?** The documents you attached are already under `raw/`; `/ingest` does the rest.
+- **Brought a finished dissertation, a folder of code, reports, data?** If it might contain anything private (names, addresses, identifiers), check this repository's visibility **first** (it is shown beside the repository's name on GitHub); if it does not say "Private", make it private (Settings → General → Danger Zone → Change visibility). Then copy all of it into `raw/inbox/` — as it is, no sorting; the inbox is gitignored, so nothing is committed until `/ingest` has sorted it — and run `/ingest`. It sorts everything, keeps anything private out of git (`raw/private/`, and it will tell you if it found any), and writes `raw/MANIFEST.md`. Your own drafts and notes go to `raw/drafts/`, analysis code in any language (R, Python, Stata, SAS, SPSS) to `raw/code/`, reference lists (`.bib`) to `raw/research/`. If it cannot tell what a file is, the file stays in the inbox and `/ingest` asks you; `npm run ingest:check` lists what is still there. Then run **`/import-manuscript`**: it turns your dissertation's sources (`.tex`, `.Rnw`, `.docx`; PDF as a last resort) into editable chapters, as **version 1.0** — the originals in `raw/manuscript/` stay locked and untouched, and nothing you bring later is added to them.
+- **Started fresh at dissertation.ai?** The documents you attached are already under `raw/`; `/ingest` does the rest. Drafts, notes, code or references you did not attach go into `raw/inbox/` the same way, now or later.
 
 **4. Find where your writing lives.** Each chapter is one file.
 
@@ -62,7 +62,7 @@ Your R package is its *own* Git repository; this dissertation repo merely **poin
 | What you want to change | Where |
 |---|---|
 | Thesis chapter content | `<chapters>/chapters/*.qmd` |
-| Bibliography | `<chapters>/references.bib` |
+| Bibliography | `<chapters>/references.bib` (see "Your references" below) |
 | Thesis formatting (margins, fonts, spacing, front pages) | a profile in `<chapters>/profiles/` (see `THESIS-CLS-README.md`); the class in `<chapters>/thesis-class/` is copied from the registry, not edited |
 | Title page details (degree, department, committee) | the `thesis:` block in `<chapters>/_quarto.yml` |
 | Methodology R code | `packages/r-packages/<your package>/R/` (R-package dissertations only) |
@@ -82,6 +82,18 @@ After editing `dataimago-spec.yaml`, push to `main`; an automated step keeps the
 `<chapters>/THESIS-CLS-README.md` says more about each one.
 
 **Turn your formatting guide into a profile.** In Claude Code, run **`/thesis-format`**; in any other tool, ask it: *"Read `.claude/skills/thesis-format/SKILL.md` and follow it."* It reads the guide in `raw/thesis-formatting/` and fills in a profile for the registry's house thesis class (`dataimago-thesis`), starting from the `house` profile: each value cited to the guide's page or section, and what the guide does not say listed as unstated, never guessed. It checks the profile, builds the registry's sample book with it and saves the profile next to your chapters (`<chapters>/profiles/<id>.yaml`, and its compiled `<id>.cfg`, which the PDF build reads); you confirm every value against the guide. To make your own PDF follow it, change `profile:` to `<id>` in the `thesis:` block of `<chapters>/_quarto.yml` (`/thesis-build` helps). A book on your own class (`vendored`) has no `thesis:` block and uses no profile. A book still on the older `thesis.cls` layout is from before the dissertation.ai beta and is not supported: generate a new repository from dissertation.ai. You can then choose to offer the profile to the registry, so other authors at your institution can use it; that is optional and happens only with your explicit consent. To make this repository's own PDF match a profile the registry already has, use `/thesis-build`; "my school isn't in the registry" is the `generated` mode.
+
+## Your references
+
+Your thesis cites from one file: `<chapters>/references.bib`. It starts with a single placeholder entry (its key is `placeholder-2026`), there only so the first build does not fail, and a chapter cites an entry by its key, as `[@key]`. The build reads that file and nothing under `raw/`, so a reference list in `raw/` is not yet in your thesis.
+
+Where your reference lists are kept:
+
+- A `.bib` you attached at dissertation.ai is in `raw/research/`.
+- A `.bib` you bring later goes into `raw/inbox/`, and `/ingest` files it in `raw/research/` too. To get one out of a reference manager, export your library or a collection as BibTeX (in Zotero: File → Export Library, format BibTeX).
+- A finished dissertation's own `.bib` is in `raw/manuscript/`, with the rest of version 1.0. `/import-manuscript` copies it to `<chapters>/references.bib` when it makes your chapters, so those references are already in place.
+
+To put the references in `raw/research/` into your thesis, ask your AI assistant: *"add my references to the thesis"*. It reads those `.bib` files, tells you how many entries it would add (only those whose keys are not already in `references.bib`) and shows you each key that both have with different contents, so you can say for each whether to keep yours, replace it or rename the new one. After your yes it adds the new entries to `<chapters>/references.bib`, keys unchanged, makes the changes you named and no others, and deletes the `placeholder-2026` entry if no chapter cites it. Or do it by hand: paste the entries into `<chapters>/references.bib`, or point your reference manager's export at that file. Either way, commit `references.bib` like a chapter; the next build resolves your citations.
 
 ## Adding committee members + advisor
 

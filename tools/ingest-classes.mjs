@@ -1,0 +1,122 @@
+// Where /ingest files what an author brought, as far as a file's name decides it.
+// This is the by-name half of the classification table in
+// .claude/skills/ingest/SKILL.md (step 1); tools/ingest-check.test.mjs fails when
+// the two disagree. A name is only the first signal: /ingest then takes a light
+// look at a text file and reads the header row of a tabular one, and that look
+// wins (a .csv with names and addresses is `private`, a .docx by the advisor is
+// `advisor`). A file no rule names (a PDF, an image) is classified by what it is.
+//
+// `rows` lists the rows of the skill's table that name the rule. `to` is the
+// folder. `toBeforeRecord`, where a rule has one, comes first while a finished
+// dissertation is still being brought in (the lock exists and the list of its
+// files has not been written yet), and only for a file the dissertation uses:
+// a name cannot say that, so placeFor then gives both folders (`to` and
+// `otherwise`) and /ingest decides by reading the dissertation's sources.
+
+/** The list of the files of version 1.0, relative to raw/. /ingest writes it. */
+export const VERSION_ONE_RECORD = 'inventory/version-1.0-files.txt';
+
+export const BY_NAME = [
+  {
+    class: 'byproduct',
+    rows: ['byproduct'],
+    to: null,
+    what: 'build output; left out',
+    extensions: ['.aux', '.log', '.bbl', '.blg', '.out', '.toc', '.synctex.gz'],
+    names: ['.DS_Store', '.Rhistory'],
+    folders: ['_site', '.quarto', '__pycache__'],
+  },
+  {
+    class: 'code',
+    rows: ['code'],
+    to: 'raw/code/',
+    what: 'analysis code',
+    // R, Python, Julia; Stata (.do, .ado), SAS (.sas), SPSS syntax (.sps)
+    extensions: ['.R', '.Rmd', '.py', '.jl', '.do', '.ado', '.sas', '.sps'],
+    names: ['DESCRIPTION', 'NAMESPACE', 'Makefile', 'renv.lock'],
+  },
+  {
+    class: 'data',
+    rows: ['data'],
+    to: 'raw/data/',
+    what: 'data; raw/private/ instead if its name or header row shows personal identifiers',
+    extensions: ['.csv', '.tsv', '.xlsx', '.rds', '.rda', '.parquet', '.sav', '.dta', '.sas7bdat', '.json'],
+  },
+  {
+    // A bibliography belongs to version 1.0 only while version 1.0 is being
+    // brought in. Any other .bib is the author's references, in the folder the
+    // documents attached at dissertation.ai also use.
+    class: 'research',
+    classBeforeRecord: 'manuscript',
+    rows: ['manuscript', 'research'],
+    to: 'raw/research/',
+    toBeforeRecord: 'raw/manuscript/',
+    what: 'your references',
+    extensions: ['.bib'],
+  },
+  {
+    class: 'drafts',
+    classBeforeRecord: 'manuscript',
+    rows: ['manuscript', 'drafts'],
+    to: 'raw/drafts/',
+    toBeforeRecord: 'raw/manuscript/',
+    what: 'your own writing',
+    extensions: ['.tex', '.Rnw', '.qmd', '.docx'],
+  },
+  {
+    class: 'drafts',
+    rows: ['drafts'],
+    to: 'raw/drafts/',
+    what: "your own writing; someone else's text goes by what it is",
+    extensions: ['.md', '.txt'],
+  },
+  {
+    class: 'thesis-formatting',
+    classBeforeRecord: 'manuscript',
+    rows: ['manuscript', 'thesis-formatting'],
+    to: 'raw/thesis-formatting/',
+    toBeforeRecord: 'raw/manuscript/',
+    what: 'a class or style file',
+    extensions: ['.cls', '.sty'],
+  },
+];
+
+/**
+ * Where a file goes by its name alone, or null when the name decides nothing.
+ * `rel` is a path or a file name. `state` is `locked` (raw/manuscript/LOCKED.md
+ * exists) and `recorded` (the list of the version 1.0 files exists). While a
+ * dissertation is being brought in, a rule with a `toBeforeRecord` answers with
+ * that folder as `to` and the rule's usual folder as `otherwise`: the first if
+ * the dissertation uses the file, the second if it does not. Extensions match whatever their case, except that
+ * a rule's own spelling wins first (`.R` and `.r` are both R).
+ */
+export function placeFor(rel, state = {}) {
+  const parts = String(rel).split('/');
+  const name = parts[parts.length - 1];
+  const lower = name.toLowerCase();
+  const beforeRecord = Boolean(state.locked) && !state.recorded;
+  for (const rule of BY_NAME) {
+    const hit =
+      (rule.folders ?? []).some((f) => parts.slice(0, -1).includes(f)) ||
+      (rule.names ?? []).includes(name) ||
+      (rule.extensions ?? []).some((e) => lower.endsWith(e.toLowerCase()) && lower.length > e.length);
+    if (!hit) continue;
+    if (beforeRecord && rule.toBeforeRecord) {
+      return { class: rule.classBeforeRecord, to: rule.toBeforeRecord, what: rule.what, otherwise: rule.to, otherwiseClass: rule.class };
+    }
+    return { class: rule.class, to: rule.to, what: rule.what };
+  }
+  return null;
+}
+
+/**
+ * Is this file under raw/manuscript/ a file of version 1.0? `f` is its path
+ * below that folder. The lock itself (LOCKED.md at the top of the folder), a
+ * .gitkeep and build byproducts are not: the list of version 1.0 leaves them
+ * out, the check does not count them, and a folder holding nothing else holds
+ * no dissertation. This is the one place that says so.
+ */
+export function isVersionOneFile(f) {
+  const parts = String(f).split('/');
+  return f !== 'LOCKED.md' && parts[parts.length - 1] !== '.gitkeep' && placeFor(f)?.class !== 'byproduct';
+}

@@ -11,8 +11,9 @@ repeat them.
 raw/          your sources — the AI reads, never edits
   inbox/        drop what you brought here; /ingest sorts it and empties it
   manuscript/   your finished dissertation, if you imported one (LOCKED.md = v1.0)
-  code/         analysis code you brought that is not an R package
-  research/     papers and materials your dissertation engages with
+  drafts/       your own writing that is not a finished dissertation: prospectus, chapter drafts, notes
+  code/         analysis code you brought that is not an R package (R, Python, Stata, SAS, SPSS …)
+  research/     papers and materials your dissertation engages with, and your reference lists (.bib)
   advisor/      writings by your advisor and committee
   style/        exemplars whose voice or structure you want to emulate
   background/   style guides, course readings, methodological references
@@ -20,7 +21,8 @@ raw/          your sources — the AI reads, never edits
   data/         data files, listed and characterised — never opened beyond headers
   private/      anything with names, addresses, identifiers — gitignored, never read
   MANIFEST.md   what you brought, where it went, what was set aside and why
-  inventory/    corpus-inventory.yaml — every claim /ingest made, with evidence
+  inventory/    corpus-inventory.yaml — every claim /ingest made, with evidence;
+                version-1.0-files.txt — the files of a finished dissertation
 wiki/         the structured knowledge the AI maintains from raw/ — you own this
   index.md      catalog + status line
   log.md        what changed, newest first (appended, never replaced)
@@ -43,12 +45,17 @@ thesis/       your chapters as .qmd (no R package, or an existing one; a referen
 - **Import manuscript (`/import-manuscript`)** — only if `raw/manuscript/LOCKED.md`
   exists: derive version 1.0 of your chapters as `.qmd` from your sources
   (`.tex`, `.Rnw`, `.docx`; PDF last). `raw/manuscript/` stays authoritative.
+  The lock alone is not enough: it follows once `npm run ingest:check` no
+  longer prints `no file of a dissertation is in it yet`, or when the
+  dissertation stays in a referenced repository; until then, put the
+  dissertation's files in `raw/inbox/` and run `/ingest` again.
 - **Query** — answer from `wiki/` with citations; offer to file the answer in
   `analyses/`.
 - **Write** — ground each claim in a wiki page or source (read `writing/STYLE.md`
   first); flag unsupported claims rather than smoothing them over.
 - **Lint** — orphan pages, broken `[[links]]`, pages with no `sources:`, `raw/`
-  files no page cites (`npm run ingest:check`).
+  files no page cites, files still unsorted in `raw/inbox/`, and files added to
+  `raw/manuscript/` after version 1.0 was recorded (`npm run ingest:check`).
 
 ## Page contract
 
@@ -75,7 +82,12 @@ machine-checkable: a page without it is a guess.
 
 - You own `wiki/`; you never modify `raw/`. The one exception is `/ingest`'s
   first classification pass, which *moves* files out of `raw/inbox/` into their
-  category — it never edits their contents.
+  category — it never edits their contents. (After your yes it also moves a file
+  that was added to `raw/manuscript/` after version 1.0 was recorded out to the
+  folder it belongs in. And after your yes it puts back a version 1.0 file that is
+  missing from `raw/manuscript/`, with `git restore --source=<commit> --worktree
+  -- "raw/manuscript/<file>"`, as git has it, byte for byte: that is not a rewrite
+  of the manuscript, and the AI will never commit it for you.)
 - **Evidence or silence.** A claim you cannot cite to a `raw/` path (and, where
   it matters, a line or page) does not go in the wiki; open a gap instead.
 - Never open `raw/private/` (the harness is denied from it) and never read a
