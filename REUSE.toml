@@ -5,11 +5,14 @@
 # listed here came from dataimago's dissertation-app-template. The first
 # list is dataimago's own files, MIT-licensed, text in LICENSES/MIT.txt. The
 # second is the Noto fonts, which belong to the Noto Project Authors under
-# the SIL Open Font License 1.1, text in LICENSES/OFL-1.1.txt. The last two
+# the SIL Open Font License 1.1, text in LICENSES/OFL-1.1.txt. The last three
 # lists are for the thesis book when dissertation.ai puts it in this
-# repository: dataimago's thesis tooling and profiles, MIT, and the house
+# repository: dataimago's thesis tooling and profiles, MIT; the house
 # thesis class, under the LaTeX Project Public License 1.3c or later, text
-# in LICENSES/LPPL-1.3c.txt. The files in LICENSES/ are the licence texts
+# in LICENSES/LPPL-1.3c.txt; and the citation styles in thesis/csl/, which
+# belong to the Citation Style Language project and its contributors under
+# Creative Commons Attribution-ShareAlike 3.0, text in
+# LICENSES/CC-BY-SA-3.0.txt. The files in LICENSES/ are the licence texts
 # themselves: REUSE does not list them, and they stay with the files they
 # license. Everything else the author wrote is the author's own work. This
 # file says nothing about it and gives nobody a right to reuse it. A file
@@ -33,8 +36,9 @@
 #
 # An MIT entry here stays true only while the file is still the template's.
 # If you replace such a file with your own, delete its line. The thesis
-# class and the fonts are different: their terms are in the files and in
-# LICENSES/, and stay with them whether or not their lines remain here.
+# class, the fonts and the citation styles are different: their terms are in
+# the files and in LICENSES/, and stay with them whether or not their lines
+# remain here.
 #
 # `precedence` is left at its default (`closest`): a copyright and licence
 # header inside a file replaces the entry for that file here, for the whole
@@ -190,6 +194,8 @@ SPDX-License-Identifier = "OFL-1.1"
 path = [
   "thesis/THESIS-CLS-README.md",
   "thesis/_environment",
+  "thesis/csl/README.md",
+  "thesis/csl/source.json",
   "thesis/profiles/house.cfg",
   "thesis/profiles/house.yaml",
   "thesis/thesis-class/check-pdf-fonts.sh",
@@ -217,3 +223,20 @@ path = [
 ]
 SPDX-FileCopyrightText = "2026 dataimago"
 SPDX-License-Identifier = "LPPL-1.3c+"
+
+# The citation styles in the thesis book, copied with it at provisioning:
+# unchanged copies from the Citation Style Language project's style repository
+# (https://github.com/citation-style-language/styles) at the commit in
+# thesis/csl/source.json. They are neither dataimago's nor the author's. Each
+# file names its authors and contributors in its <info> block and states this
+# licence in its <rights> line. A style file the author adds has no entry here
+# and keeps the terms it came with.
+[[annotations]]
+path = [
+  "thesis/csl/apa.csl",
+  "thesis/csl/chicago-author-date.csl",
+  "thesis/csl/harvard-cite-them-right.csl",
+  "thesis/csl/modern-language-association.csl",
+]
+SPDX-FileCopyrightText = "Citation Style Language project and the authors and contributors each file names"
+SPDX-License-Identifier = "CC-BY-SA-3.0"
