@@ -30,18 +30,19 @@ again whenever you add material.
 
 | Directory | What it holds |
 |---|---|
-| `inbox/` | The drop zone. `/ingest` empties it. |
-| `manuscript/` | Your finished dissertation, if you imported one: the PDF and/or sources (`.tex`, `.Rnw`, `.docx`), `.bib`, class files. `LOCKED.md` marks it as authoritative **version 1.0**; `/import-manuscript` derives the editable `.qmd` chapters from it. |
-| `code/` | Analysis code that is not an R package (scripts, notebooks, a Makefile). A real R package is linked as a submodule or referenced from the spec instead. |
-| `research/` | Papers and materials your dissertation engages with — sources you cite, methods you extend, prior work you compare to. |
+| `inbox/` | The drop zone. `/ingest` empties it, and `npm run ingest:check` is red while anything in it is unsorted. |
+| `manuscript/` | Your finished dissertation, if you imported one: the PDF and/or sources (`.tex`, `.Rnw`, `.docx`), `.bib`, class files. `LOCKED.md` marks it as authoritative **version 1.0**; `/import-manuscript` derives the editable `.qmd` chapters from it. Once `/ingest` has listed its files (`inventory/version-1.0-files.txt`), nothing is added to it: what you bring later goes to `drafts/`, `research/` or `thesis-formatting/`. |
+| `drafts/` | Your own writing that is not a finished dissertation: a prospectus, chapter drafts, outlines, notes (`.md`, `.txt`, `.docx`, `.tex`, `.qmd`), and anything you write after version 1.0. Read-only like the rest of `raw/`: the chapters you work on are in your thesis book, and when you ask, your AI assistant proposes a chapter made from a draft and creates it after your yes. |
+| `code/` | Analysis code that is not an R package: R, Python and Julia scripts, Stata do-files (`.do`, `.ado`), SAS programs (`.sas`), SPSS syntax (`.sps`), a Makefile. A real R package is linked as a submodule or referenced from the spec instead. |
+| `research/` | Papers and materials your dissertation engages with — sources you cite, methods you extend, prior work you compare to — and your reference lists (`.bib`), whether you attached them at dissertation.ai or dropped them in the inbox. The main README's "Your references" says how they reach your thesis. |
 | `advisor/` | Writings by your advisor and committee members; shapes how your AI assistant models the prose your committee expects. |
 | `style/` | Exemplar dissertations or papers whose structure, voice, or formatting you want to emulate. |
 | `background/` | Reports, talks (as PDF), blog posts, course readings, methodological references that shape your thinking but aren't cited. |
-| `thesis-formatting/` | Your institution's formatting guidelines. Used to adapt the `house` profile when `classFile.type` is `generated`: `/thesis-format` turns it into a profile for the house thesis class that you check against the guide, and `thesis.profile` in the book's `_quarto.yml` makes your PDF follow it. |
+| `thesis-formatting/` | Your institution's formatting guidelines, and a class or style file (`.cls`, `.sty`) that is not part of a finished dissertation. The guidelines are used to adapt the `house` profile when `classFile.type` is `generated`: `/thesis-format` turns it into a profile for the house thesis class that you check against the guide, and `thesis.profile` in the book's `_quarto.yml` makes your PDF follow it. |
 | `data/` | Data files. They are **listed and characterised from their headers only** — never opened further, never summarized in `wiki/`. |
 | `private/` | Anything with names, addresses, identifiers, or that you flag. **Gitignored; the AI is denied from reading it.** If `/ingest` put anything here, check this repository's visibility before you push; if it does not say "Private", make it private. |
 | `MANIFEST.md` | What you brought, where each item went, what was set aside and why. Written by `/ingest`. |
-| `inventory/` | `corpus-inventory.yaml` — every claim `/ingest` made about your material, each with its evidence and a confidence, and the list of gaps (what is missing and why it matters). |
+| `inventory/` | `corpus-inventory.yaml` — every claim `/ingest` made about your material, each with its evidence and a confidence, and the list of gaps (what is missing and why it matters). With a finished dissertation, also `version-1.0-files.txt`: the names of the files that are version 1.0. |
 
 The categories are a seed, not a schema: add a directory for anything new
 (`interviews/`, `regulatory-filings/`, …) with a short `README.md`, and run

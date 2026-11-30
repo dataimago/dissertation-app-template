@@ -24,7 +24,9 @@ any capable AI session over a folder on the author's machine. Then **classify
 and record only**: read the folder as if it were `raw/inbox/`, but do not
 move, rename, copy or delete any file, run no git command, and create no
 `.dataimago/`. In step 1 the "Goes to" column becomes where each file *would*
-go. Write `MANIFEST.md` (with `Status: stand-alone` at the top),
+go. There is no lock to read in a bare folder: ask the author whether it holds
+a finished dissertation, and classify it as being brought in (step 1, "Version
+1.0 is filled once") only if they say yes. Write `MANIFEST.md` (with `Status: stand-alone` at the top),
 `inventory/corpus-inventory.yaml` and `ingest-report.md` *beside* the folder,
 not inside it. There is no `wiki/` to build yet: stop after step 2 and write
 the report. When the repository exists, the folder and those three files go
@@ -38,6 +40,15 @@ into `raw/inbox/` together, and `/ingest` runs in full, reusing them (step 0).
   overwrite seeded pages (those with a `generator:` line) too.
 - `raw/inbox/` has anything besides its `.dataimago-keep` placeholder? Then the author dropped a
   folder — step 1 applies in full. Otherwise step 1 only re-checks.
+  `npm run ingest:check` lists each file in the inbox with the place its name
+  alone would give it (the rules in `tools/ingest-classes.mjs`, the by-name half
+  of step 1's table): a starting point, checked file by file in step 1.
+- A finished dissertation? Note which of three states `raw/manuscript/` is in;
+  step 1 ("Version 1.0 is filled once") acts on it. **No lock**
+  (`raw/manuscript/LOCKED.md` absent): nothing is ever filed there. **Being
+  brought in** (the lock exists, `raw/inventory/version-1.0-files.txt` does
+  not): the dissertation's files are filed there. **Recorded** (that file
+  exists): the folder is closed, and nothing more is filed there.
 - `raw/inbox/` holds a `MANIFEST.md` whose top says `Status: stand-alone`
   (with `ingest-report.md` and `inventory/corpus-inventory.yaml` beside it)?
   That is the author's earlier stand-alone run, not material: read all three
@@ -61,33 +72,133 @@ then a light look at text files and **only the header row** of tabular ones:
 
 | Class | Signals | Goes to |
 |---|---|---|
-| `manuscript` | `.tex`, `.Rnw`, `.qmd`, `.docx`, a PDF whose name or first page says dissertation/thesis; `.bib`, `.cls`, `.sty`, figures referenced by the sources | `raw/manuscript/` |
-| `code` | `.R`, `.Rmd` scripts, `DESCRIPTION`/`NAMESPACE` (a package), `.py`, `.jl`, `Makefile`, `renv.lock` | `raw/code/` (a real R package: leave in place and note it — the spec's `source.rPackage` or `referencedRepo` is the pointer) |
-| `research` | papers, articles, other people's PDFs | `raw/research/` |
+| `manuscript` | **only while a finished dissertation is being brought in** (step 0), **and only the dissertation's own files**: its sources (`.tex`, `.Rnw`, `.qmd`, `.docx`), a PDF whose name or first page says dissertation/thesis, and what the sources use: `.bib`, `.cls`, `.sty`, figures they reference. A file with one of these extensions that the dissertation does not use goes by the rows below | `raw/manuscript/` |
+| `drafts` | the author's own writing that is not a finished dissertation being brought in: a prospectus, chapter drafts, outlines, notes in `.md` or `.txt`; and `.tex`, `.Rnw`, `.qmd`, `.docx` by the author when there is no lock or version 1.0 is already recorded | `raw/drafts/` |
+| `code` | `.R`, `.Rmd` scripts, `DESCRIPTION`/`NAMESPACE` (a package), `.py`, `.jl`, Stata `.do` and `.ado`, SAS `.sas`, SPSS syntax `.sps`, `Makefile`, `renv.lock` | `raw/code/` (a real R package: leave in place and note it — the spec's `source.rPackage` or `referencedRepo` is the pointer) |
+| `research` | papers, articles, other people's PDFs; the author's reference list, a `.bib` (a reference-manager export, or any `.bib` that is not part of a finished dissertation being brought in) | `raw/research/` |
 | `advisor` | writings by names matching `vertical.dissertation.advisors` | `raw/advisor/` |
 | `style` | exemplar dissertations/papers the author named as models | `raw/style/` |
 | `background` | reports, blog posts, slides (PDF), course readings, methodological references | `raw/background/` |
-| `thesis-formatting` | institutional formatting guidelines, sample front matter | `raw/thesis-formatting/` |
-| `data` | `.csv`, `.tsv`, `.xlsx`, `.rds`, `.rda`, `.parquet`, `.sav`, `.dta`, `.json` data dumps | `raw/data/` — listed and characterised (rows unknown, columns from the header), never opened further |
+| `thesis-formatting` | institutional formatting guidelines, sample front matter; a class or style file (`.cls`, `.sty`) that is not part of a finished dissertation being brought in | `raw/thesis-formatting/` |
+| `data` | `.csv`, `.tsv`, `.xlsx`, `.rds`, `.rda`, `.parquet`, `.sav`, `.dta`, `.sas7bdat`, `.json` data dumps | `raw/data/` — listed and characterised (rows unknown, columns from the header), never opened further |
 | `private` | any file whose **name or header row** suggests personal identifiers — name, address, email, phone, SSN, student id, DOB, IP — and anything the author flags | `raw/private/` (gitignored) |
-| `byproduct` | `.aux .log .bbl .blg .out .toc .synctex.gz`, `_site/`, `.quarto/`, `__pycache__`, `.Rhistory`, `.DS_Store` | excluded (left out of git; pointer only) |
-| `unknown` | anything else | ask the author in the report; leave in `raw/inbox/` |
+| `byproduct` | `.aux`, `.log`, `.bbl`, `.blg`, `.out`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store` | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there) |
+| `unknown` | anything else | ask the author in the report; leave in `raw/inbox/`, where `npm run ingest:check` keeps it listed until it has a place (step 6) |
 
 Rules: when a manuscript exists as both source (`.tex`/`.Rnw`) and rendered
 (`.tex` beside `.Rnw`, or PDF), keep both and mark the source primary. Data
 referenced by absolute paths outside the repo is a **gap**, not an error. A
 file over 50 MB is excluded with a pointer unless the author asks; note that
 Git LFS is the remedy. Move files (`git mv` for tracked ones) — never rename
-the file itself, never edit it. `raw/inbox/` is gitignored, so what the
+the file itself, never edit it. If a category's folder is missing (an older
+repository has no `raw/drafts/`), create it. `raw/inbox/` is gitignored, so what the
 author dropped is untracked until you move it: only files placed in a
 category become trackable, on the author's next commit, and `raw/private/`
 never does. Do not commit or push during this step. If anything went to
 `raw/private/`, check the repository's visibility (`gh repo view --json
 visibility`); the report's first sentence depends on what it says (below).
 
+A file's name is the first signal, not the last. A `.md` or `.docx` that is
+someone else's text goes by what it is (`research`, `advisor`, `background`),
+not to `raw/drafts/`. A file over 50 MB that stays in the inbox gets a manifest
+row whose "Now at" is exactly `raw/inbox/<its path>` and whose "Kept in git?"
+is exactly `no: too large`; that row, and nothing else you write, is what lets
+`npm run ingest:check` pass with the file still there.
+
+**Version 1.0 is filled once.** `raw/manuscript/` holds the author's finished
+dissertation and nothing else. By the state step 0 found:
+
+- **No lock.** File nothing in `raw/manuscript/`. The author is still writing,
+  and their own writing is `drafts`. If a draft reads like a complete
+  dissertation (a title page, every chapter), keep it in `raw/drafts/`, say so
+  in the report and ask the author; never write a lock yourself.
+- **Being brought in.** The dissertation's files go to `raw/manuscript/`: its
+  main source, what that source pulls in (`\input`, `\include`,
+  `\bibliography`, `\documentclass`, its figures) and its PDF. An extension
+  does not make a file part of the dissertation: for each `.tex`, `.Rnw`,
+  `.qmd`, `.docx`, `.bib`, `.cls` and `.sty`, `npm run ingest:check` prints
+  two folders, `raw/manuscript/` if the dissertation uses the file and its
+  usual folder otherwise. Read the main source to find out which. The author's
+  other writing (notes, a prospectus, a later paper) is `drafts`, a
+  bibliography the dissertation does not cite from is `research`, a class it
+  does not load is `thesis-formatting`. If you cannot tell whether the
+  dissertation uses a file, leave it in the inbox and ask: once the record is
+  written, a file filed here by mistake is part of version 1.0.
+  When the inbox is sorted, and `raw/manuscript/` holds at least one file of
+  the dissertation, write `raw/inventory/version-1.0-files.txt`: a first
+  line `# The files of version 1.0, recorded by /ingest on <date>`, then one
+  line per file under `raw/manuscript/`, as its path relative to that folder,
+  sorted, leaving out `LOCKED.md`, `.gitkeep` and build byproducts (the
+  `byproduct` row: they are not part of version 1.0, and the check does not
+  count them). Write it too, with no file
+  lines, when `LOCKED.md` says the dissertation stays in a referenced
+  repository. Whether the folder holds a file of the dissertation is the
+  check's to say, by the same rule that leaves files out of the record
+  (`LOCKED.md`, the `.gitkeep` every repository starts with and build
+  byproducts are not one): if `npm run ingest:check` prints `no file of a
+  dissertation is in it yet` and nothing is referenced,
+  version 1.0 has not arrived: write no record. Say so in the report and in
+  the hand-off (step 7): the author puts the dissertation's files in
+  `raw/inbox/` and runs `/ingest` again, which files them here and writes the
+  record. Until then `/import-manuscript` is not the next step: it has nothing
+  to derive chapters from. One case is different: the
+  folder already holds files of the dissertation, the record is missing, and `raw/MANIFEST.md`
+  shows an earlier ingest (its `Status:` is not `no ingest yet`). That
+  repository was set up before this record existed. Write the record first,
+  from what the folder holds now, in the same form and leaving out the same
+  files (`LOCKED.md`, `.gitkeep`, build byproducts), and sort the inbox as
+  **recorded**.
+- **Recorded.** Nothing is added to `raw/manuscript/`, by you or by a
+  classification. What arrives now is filed by the table's other rows: a `.bib`
+  to `raw/research/`, the author's `.tex`, `.Rnw`, `.qmd`, `.docx` and a later
+  PDF of the dissertation to `raw/drafts/`, a `.cls` or `.sty` to
+  `raw/thesis-formatting/`. The one way in is the author saying, in their own
+  words, that a named file belonged to version 1.0 and was left out: confirm
+  the file with them, move it, and append two lines to the record: the comment
+  `# added <date>: <path> ("<their words>")` and, below it, the file's path
+  relative to `raw/manuscript/`. Change no other line of the record.
+
+`npm run ingest:check` compares the folder with the record (`LOCKED.md`,
+`.gitkeep` and build byproducts aside). Either difference is the author's to
+settle: you change nothing in `raw/manuscript/`, and nothing in the record,
+until they have answered.
+
+A file it reports as added after version 1.0 was recorded was put there by hand
+or by an earlier ingest. Tell the author which files and the folder you propose
+for each (the check prints the one its name gives; the table decides), and move
+them only after a yes, one quoted path at a time (a name may hold spaces or
+parentheses): with `git mv` if git tracks the file (`git ls-files
+--error-unmatch "raw/manuscript/<file>"` succeeds), with plain `mv` if it does
+not (a file copied in by hand is untracked, and `git mv` refuses it). `git mv`
+stages the move and nothing else; tell the author it is staged. Do not commit.
+
+A file it reports as missing may have been removed on purpose. Show the author
+the paths and ask which it is. If they want it back, find the last commit that
+has it, quoting the path in every command (a name may hold spaces or
+parentheses): `git rev-list -1 HEAD -- "raw/manuscript/<file>"` is the last
+commit that touched the path; the file is in that commit, or, if that commit
+deleted it (`git cat-file -e "<commit>:raw/manuscript/<file>"` fails), in its
+parent `<commit>^`. Show them the command, `git restore --source=<commit>
+--worktree -- "raw/manuscript/<file>"` with that commit, and run it only after a
+yes. It writes that one file in the work tree and stages nothing: staging and
+committing it are the author's. If git never had the file (the first command
+prints nothing), say so and stop: only the author can supply it. If they say
+they meant to remove it, replace its line in the record with the comment
+`# removed <date>: <path> ("<their words>")` and change no other line; the
+record changes on their word and never to make the check pass. Until they answer, the check
+stays red and the report says why.
+
 Then write **`raw/MANIFEST.md`**: the table from its template, one row per
 item as the author brought it — class, new location, kept in git (yes / no:
-private / no: byproduct / no: too large), why. Set `Status:` and `Last ingest:`
+private / no: byproduct / no: too large), why. A file left in the inbox for
+the author's answer gets a row too: class `unknown`, its location
+`raw/inbox/<its path>`, kept in git `no: waiting for your answer`, and the
+question as the why; that row does not make the check pass. Write the new location as the
+path from the repository root, alone in its cell (`raw/research/refs.bib`):
+`npm run ingest:check` counts a file as listed only when a cell is exactly its
+path. A folder the author brought as one item may have one row, its path ending
+in a slash (`raw/code/project/`), which lists every file under it; a category
+itself (`raw/code/`) lists nothing. Set `Status:` and `Last ingest:`
 at the top. If anything went to `raw/private/`, append each path to
 `.dataimago/content.yaml` → `spec.containment[]` (create the block if absent).
 Then put one sentence at the top of the report, by what the visibility check
@@ -119,11 +230,13 @@ Deterministic ordering; only `catalogedAt` changes on an identical re-run.
 ## 3. Sources pages
 
 One `wiki/sources/<slug>.md` per ingestable source in `manuscript/`,
-`research/`, `advisor/`, `style/`, `background/`, `thesis-formatting/`, and
+`drafts/`, `research/`, `advisor/`, `style/`, `background/`, `thesis-formatting/`, and
 per code entry point: frontmatter per `KNOWLEDGE.md` (`sources: [raw/…]`,
 `curated: false`, `generator: dissertation-app-template/ingest`), then what it
 is, its claims or purpose, method, key quotes with page references, and how it
-relates to the project. A `.bib` file gets **one** page listing its entries
+relates to the project. A draft's page says what it is and how far along (a
+prospectus, an outline, a chapter draft), its argument, and what it cites; it
+is the author's own text, so summarize it and never rewrite it. A `.bib` file gets **one** page listing its entries
 (count, year range, the ten most-cited-looking), not one page per entry. A
 data file gets a page from its name and header only. Delegate long sources to
 the `literature-synthesizer` agent, several in parallel. A page that already
@@ -174,16 +287,40 @@ the counts, then the gaps, each with why it matters and how to supply it. If
 private material was set aside, say so first. For an imported dissertation,
 add **Proposed refinements to your answers**: for each proposal, your words
 and the proposed text side by side, the evidence, and how to accept, edit or
-decline it; nothing in it has been applied yet. For each gap, file a work item
+decline it; nothing in it has been applied yet. If any `.bib` is in
+`raw/research/`, add **Your references**: each file with its entry count, that
+the thesis cites from `references.bib` in the book folder and not from `raw/`,
+and that asking "add my references to the thesis" copies the entries there
+(`AGENTS.md`, "When the user asks for help"); `/ingest` itself writes nothing in
+the book. If any draft is in `raw/drafts/`, say that it is kept there unchanged
+and that a chapter can be started from it on request. For each gap, file a work item
 in `.dataimago/work/wi-<date>-<slug>.yaml` (`createdBy: ai`, `discoveredFrom:
 ingest`), so the punch list lives where work lives.
 
-End with `npm run ingest:check` and paste its last line into the report. If it
-lists un-ingested files, either ingest them or list them in `MANIFEST.md`
-with a reason — never leave it red.
+End with `npm run ingest:check` and paste its first line (the count) into the
+report. It can be red for three reasons, and each has its own answer:
+
+- **Un-ingested files** in a category: either ingest them or list them in
+  `MANIFEST.md` with a reason. Never leave it red for this.
+- **Files unsorted in `raw/inbox/`**: give each its place (step 1). A file you
+  could not classify stays in the inbox with your question in the report, and
+  then the check stays red until the author answers: that is what it is for.
+  Say so in the report and in the hand-off, with the number of files waiting.
+  A manifest row does not make an inbox file pass, and you never claim the
+  ingest is complete while one waits. Only a byproduct, or a file too large
+  for git recorded as step 1 says, may stay.
+- **`raw/manuscript/` differs from the record of version 1.0**: step 1,
+  "Version 1.0 is filled once". It needs the author's yes, so report it.
 
 ## 7. Hand-off
 
 Tell the author, in three lines: what is now in `wiki/`, what needs them (the
-gaps), and — if `raw/manuscript/LOCKED.md` exists and no `.qmd` chapters do —
-that the next step is `/import-manuscript`.
+gaps, and any file still waiting in `raw/inbox/` for their answer), and — if
+`raw/manuscript/LOCKED.md` exists, `raw/inventory/version-1.0-files.txt` exists
+(with the dissertation's files in it, or with none because the dissertation
+stays in a referenced repository) and no `.qmd` chapters do — that the next step is `/import-manuscript`. If the
+lock exists and version 1.0 has not arrived (step 1: `npm run ingest:check`
+prints `no file of a dissertation is in it yet` and nothing is referenced), the
+next step is theirs, never
+`/import-manuscript`: the dissertation's files go in `raw/inbox/`, then
+`/ingest` again.

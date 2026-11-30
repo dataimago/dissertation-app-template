@@ -11,7 +11,9 @@ PRIVATE.md
 MANIFEST.md
 manuscript/LOCKED.md
 .ingestignore
-inbox/**
+# raw/inbox/ is not here, and a line for it would not be honoured: a file still
+# in the inbox is unsorted, and `npm run ingest:check` says so until /ingest has
+# given it a place.
 private/**
 inventory/**
 **/*.log
@@ -23,3 +25,6 @@ inventory/**
 **/*.synctex.gz
 **/_site/**
 **/.quarto/**
+**/__pycache__/**
+**/.DS_Store
+**/.Rhistory

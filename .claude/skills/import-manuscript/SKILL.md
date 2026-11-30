@@ -13,7 +13,35 @@ the text instead of starting beside it.
 
 Preconditions: `raw/manuscript/LOCKED.md` exists; `/ingest` has run (the
 inventory tells you which files are the sources and which is the rendered
-copy). If the chapters directory already has non-stub `.qmd` files, stop and
+copy, and `raw/inventory/version-1.0-files.txt` lists the files that are
+version 1.0). Version 1.0 is those files and no others. If
+`npm run ingest:check` reports a file added to `raw/manuscript/`
+after version 1.0 was recorded or a listed file missing from it, stop and run
+`/ingest` first, and derive no chapter until the author has settled the
+difference there. If that list is missing, or lists no file, read what
+`npm run ingest:check` says before you send the author anywhere. The check, not
+you, decides whether the folder holds a dissertation: `LOCKED.md`, the
+`.gitkeep` every repository starts with and build byproducts are not one.
+
+- `LOCKED.md` says the dissertation stays in a referenced repository: a list
+  with no file lines is right, and you go on. If the list is missing, stop and
+  run `/ingest` first; it writes the list.
+- The list is missing and the check does not print the line below (the folder
+  holds files of a dissertation): stop and run `/ingest` first; it writes the
+  list.
+- The check prints `no file of a dissertation is in it yet` and nothing is
+  referenced: version 1.0 has not arrived, whether or not the list exists.
+  Running `/ingest` now would change nothing, because it writes no
+  list for a folder with no dissertation in it, so do not send the author there empty-handed. Stop,
+  derive no chapter, and tell the author the one thing that moves this forward:
+  put the dissertation's files (its sources, and its PDF if there is one) in
+  `raw/inbox/`, then run `/ingest`, which files them in `raw/manuscript/` and
+  writes the list. `/import-manuscript` runs after that. Put nothing in
+  `raw/manuscript/` yourself.
+
+A file the author brought later is never part of this
+import, wherever `/ingest` filed it: `raw/drafts/`, `raw/research/`,
+`raw/thesis-formatting/`, `raw/code/`, `raw/data/` or any other folder. If the chapters directory already has non-stub `.qmd` files, stop and
 ask — this skill does not overwrite an author's edits.
 
 ## 1. Choose the source, honestly
@@ -49,8 +77,11 @@ the reference for what "v1.0 looked like".
   creates `thesis/`, convert into a scratch folder and place figures with the
   bibliography after §3),
   then split on level-1 headings.
-- Copy the `.bib` file(s) to `references.bib` beside the chapters (merge if
-  several; keep keys), figures into `figures/` beside the chapters (both deferred
+- Copy the `.bib` file(s) of version 1.0 (the ones under `raw/manuscript/` that
+  `raw/inventory/version-1.0-files.txt` lists, and no `.bib` from anywhere else
+  in `raw/`) to `references.bib` beside the chapters (merge if several; keep
+  keys; a key two of them share with different contents is not merged by you:
+  show the author both entries and write the one they choose), figures into `figures/` beside the chapters (both deferred
   to §3 on the referenced-repository path, onto `thesis/references.bib` and
   `thesis/figures/`), and note any `.cls`/`.sty` among
   the sources for the §3 proposal. Copy nothing of them yet, and do not switch
