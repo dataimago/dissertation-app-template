@@ -190,6 +190,8 @@ SPDX-License-Identifier = "OFL-1.1"
 path = [
   "thesis/THESIS-CLS-README.md",
   "thesis/_environment",
+  "thesis/csl/README.md",
+  "thesis/csl/source.json",
   "thesis/profiles/house.cfg",
   "thesis/profiles/house.yaml",
   "thesis/thesis-class/check-pdf-fonts.sh",
@@ -217,3 +219,20 @@ path = [
 ]
 SPDX-FileCopyrightText = "2026 dataimago"
 SPDX-License-Identifier = "LPPL-1.3c+"
+
+# The citation styles in the thesis book, copied with it at provisioning:
+# unchanged copies from the Citation Style Language project's style repository
+# (https://github.com/citation-style-language/styles) at the commit in
+# thesis/csl/source.json. They are neither dataimago's nor the author's. Each
+# file names its authors and contributors in its <info> block and states this
+# licence in its <rights> line. A style file the author adds has no entry here
+# and keeps the terms it came with.
+[[annotations]]
+path = [
+  "thesis/csl/apa.csl",
+  "thesis/csl/chicago-author-date.csl",
+  "thesis/csl/harvard-cite-them-right.csl",
+  "thesis/csl/modern-language-association.csl",
+]
+SPDX-FileCopyrightText = "Citation Style Language project and the authors and contributors each file names"
+SPDX-License-Identifier = "CC-BY-SA-3.0"
