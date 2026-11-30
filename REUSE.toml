@@ -239,10 +239,13 @@ SPDX-License-Identifier = "LPPL-1.3c+"
 # and keeps the terms it came with.
 [[annotations]]
 path = [
+  "thesis/csl/american-medical-association.csl",
+  "thesis/csl/american-statistical-association.csl",
   "thesis/csl/apa.csl",
   "thesis/csl/chicago-author-date.csl",
   "thesis/csl/harvard-cite-them-right.csl",
   "thesis/csl/modern-language-association.csl",
+  "thesis/csl/nlm-citation-sequence.csl",
 ]
 SPDX-FileCopyrightText = "Citation Style Language project and the authors and contributors each file names"
 SPDX-License-Identifier = "CC-BY-SA-3.0"
