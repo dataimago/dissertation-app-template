@@ -40,10 +40,10 @@ the reference for what "v1.0 looked like".
   (keep `\cite` as `[@key]`: pandoc's `-t markdown` converts `\cite{a,b}` to
   `[@a; @b]`). For `.Rnw`, first turn `<<chunk>>= … @` blocks into
   ```` ```{r} ```` fences (`knitr::purl`-style) — then, if the book is in this
-  repository (`source.quartoHome.repo` `app` or `referenced`), escape them to
+  repository (`node tools/book-home.mjs` prints `home: app` or `home: referenced`; §3), escape them to
   ```` ```{{r}} ```` so the app's R-free `build-thesis.yml` does not demand
   Rscript (the same `escapeExecutableFences` convention the provisioning hub
-  uses); in a new R package's book (`repo: package`) leave them executable.
+  uses); in a new R package's book (`home: package`) leave them executable.
 - **docx** → `pandoc -f docx -t markdown --wrap=none --extract-media=<figures dir>`
   (the book folder's `figures/`; on the referenced-repository path, where §3
   creates `thesis/`, convert into a scratch folder and place figures with the
@@ -61,19 +61,23 @@ the reference for what "v1.0 looked like".
 
 ## 3. Place, as v1.0
 
-Target: the book folder `source.quartoHome` gives (`AGENTS.md`). A spec without it,
-or with a `source.rPackage.quartoRoot`, predates the beta: import nothing, and tell
-the author the message in `src/copy/predates-beta.txt`.
+Target: the book folder. **Run `node tools/book-home.mjs` from the repository root first, before you
+convert or place anything, and use what it prints** (`AGENTS.md`): `book folder:` is
+the book folder, `chapters:` its chapters folder, `home:` the layout below. Never
+work the folder out from `dataimago-spec.yaml`. If it prints `no book folder: …`,
+import nothing and tell the author the message after the colon; if the command does
+not run, import nothing and tell the author the message in
+`src/copy/book-home-not-run.txt`.
 
-- `repo: app` (no R package, or an existing R package the author connected,
+- `home: app` (no R package, or an existing R package the author connected,
   which is never written in) → `thesis/chapters/` here (keep the provisioned `_quarto.yml`,
   `index.qmd`, and the house bundle `thesis-class/`, `profiles/`, `_environment`); knitr
   chunks escaped for the R-free build.
-- `repo: referenced` (the author's whole dissertation is an
+- `home: referenced` (the author's whole dissertation is an
   existing repository; `rPackage` is null, there is no submodule and no local
   `ui/www/`) → `thesis/chapters/` here, R-free build, chunks escaped — **and
   on this path you create the `thesis/` bundle yourself**, because the hub
-  scaffolds it only for `repo: app`: fetch `_quarto.yml`, `index.qmd`,
+  scaffolds it only for `home: app`: fetch `_quarto.yml`, `index.qmd`,
   `references.bib`, `THESIS-CLS-README.md` and the whole house bundle from
   `dataimago/dissertation-rpkg-template`'s `ui/www/` (public). **Ask first:** tell
   the author you will clone that public template into a temporary folder and copy
@@ -118,11 +122,11 @@ the author the message in `src/copy/predates-beta.txt`.
   package rather than un-escaping fences here. (The same holds for an existing
   R package's author: their analysis stays in the package, cited from the
   chapters.)
-- `repo: package` (a new R package) → the package's
+- `home: package` (a new R package) → the package's
   `ui/www/chapters/`, built by the package's own `build-thesis.yml`, chunks
   left executable. One rule per path: escape in a book in this repository
   (`repo` `app` or `referenced`), keep executable in a new R package's book
-  (`repo: package`) — never both on the same files.
+  (`home: package`) — never both on the same files.
 
 Last, decide the class. **First check the layout**: does the book folder have
 `thesis-class/`?

@@ -1,0 +1,1 @@
+The book folder could not be named: the command `node tools/book-home.mjs` did not run (it needs Node.js 18 or later). Nothing here guesses where your thesis book is. Install Node.js, then run that command from the top of this repository.

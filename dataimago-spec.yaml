@@ -38,7 +38,7 @@ source:
     submoduleUrl: "https://github.com/your-github-username/PLACEHOLDER-thesis-rpkg"
     submodulePath: "packages/r-packages/PLACEHOLDER-thesis-rpkg"
   referencedRepo: null
-  # Where the thesis book lives (src/lib/manuscript-home.ts). repo: app (this
+  # Where the thesis book lives (read by tools/book-home.mjs). repo: app (this
   # repository; path thesis), package (a new R package dissertation.ai created;
   # path ui/www) or referenced (an existing whole-dissertation repository). An
   # existing R package the author linked is never written in: repo app.

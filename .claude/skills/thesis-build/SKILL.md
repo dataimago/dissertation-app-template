@@ -47,15 +47,18 @@ never bend formatting in non-conformant ways to clear an error.
 
 ## Where things are
 
-"Beside the chapters" means the book folder: the one `source.quartoHome` in
-`dataimago-spec.yaml` gives, by the rule in `AGENTS.md` (`src/lib/manuscript-home.ts`).
-With `repo: package` (a new R package dissertation.ai created) it is in the package's
-own repository, so ask the author before you change it; an existing R package linked
-(`repo: app`) is never written in. A spec with no `source.quartoHome`, or with a
-`source.rPackage.quartoRoot`, predates the beta: do no book work and tell the author
-the message in `src/copy/predates-beta.txt`. Only `thesis/` here and `ui/www/` in a new
-R package are built; a spec naming any other folder gets the message in
-`src/copy/unsupported-book-folder.txt`, and no book work either. There:
+"Beside the chapters" means the book folder. **Run `node tools/book-home.mjs` from the repository
+root before any book step, and use what it prints** (`AGENTS.md`): the `book folder:`
+line is the book folder (`<book folder>` below), `chapters:` its chapters folder, and
+`home:` the layout. Never work the folder out from `dataimago-spec.yaml`.
+With `home: package` (a new R package dissertation.ai created) the book is in the
+package's own repository, the submodule at the folder the `package folder:` line names
+(`<package folder>` below), so ask the author before you change it; an existing R
+package linked (`home: app`) is never written in. If the command prints
+`no book folder: …`, do no book work and tell the author the message after the colon
+(only `thesis/` here and `ui/www/` in a new R package are built; a repository from
+before the beta is not supported). If the command does not run, do no book work and
+tell the author the message in `src/copy/book-home-not-run.txt`. In the book folder:
 
 - `thesis-class/`: the house class and its Quarto partials and filter, copied
   from the registry. `registry-source.json` records the registry commit;
@@ -147,9 +150,9 @@ of "Steps" above. A routine build never runs these steps.
 10. **Prepare the commit.** Edit the working tree only; never run `git add`, `commit`, `push` or `gh pr create` yourself. Show the author how to commit `thesis-class/`, `profiles/` and `_quarto.yml`
    on a branch and propose them as a pull request: in this repository for a
    book here (`<book folder>/...` paths, the folder "Where things are" gives); for
-   a new R package (`quartoHome.repo: package`), first in the
+   a new R package (`home: package`), first in the
    package's own repository and then the submodule-pointer pull request here, with
-   the same commands as `thesis-format` Step 6 (`git -C <submodulePath> ...`,
+   the same commands as `thesis-format` Step 6 (`git -C <package folder> ...`,
    then the pointer). Ask before touching the package repository. Either way, naming the profile `id`, the
    class `version` and the registry commit in the message. Do not push or open the
    pull request yourself: show the author the commands. The committed files are the

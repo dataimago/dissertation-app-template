@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { load } from 'js-yaml';
 import { resolveReadLinks } from '@/lib/read-links';
-import { manuscriptHome, type SpecSource } from '@/lib/manuscript-home';
+import { bookHome, REFUSAL_FILE } from '../../tools/book-home.mjs';
 
 interface SpecMetadata {
   metadata: { name: string };
@@ -16,9 +16,8 @@ interface SpecMetadata {
       };
     };
   };
-  source: SpecSource & {
-    rPackage: { name: string; submoduleUrl?: string; submodulePath?: string; quartoRoot?: string } | null;
-  };
+  // Only what the links need. Where the book is comes from tools/book-home.mjs.
+  source: { rPackage: { name: string; submoduleUrl?: string } | null };
 }
 
 // Every link carries the same affordance: always underlined, in a colour the
@@ -29,31 +28,24 @@ const linkClass =
   'text-ink-700 underline underline-offset-2 hover:text-ink-900 hover:decoration-2';
 
 export default async function Home() {
-  const spec = load(
-    readFileSync(resolve(process.cwd(), 'dataimago-spec.yaml'), 'utf-8'),
-  ) as SpecMetadata;
+  const specText = readFileSync(resolve(process.cwd(), 'dataimago-spec.yaml'), 'utf-8');
+  const spec = load(specText) as SpecMetadata;
 
   const { workingTitle, chapters } = spec.vertical.dissertation.thesis;
   const author = spec.user.name;
   const institution = spec.vertical.dissertation.institution;
   const rpkgName = spec.source.rPackage?.name ?? '';
-  // Where the book is, from the spec's one field for it (src/lib/manuscript-home.ts).
-  // A spec from before the beta names no folder: the page says so, in the words
-  // of src/copy/predates-beta.txt, and links nothing it would have to guess.
-  const home = manuscriptHome(spec.source);
-  // A home that names no folder (a spec from before the beta, or a folder nothing
-  // builds) shows its plain message, in the words of src/copy/, and links nothing.
+  // Where the book is: asked of tools/book-home.mjs, the same code the
+  // session-start hook and the skills run (`node tools/book-home.mjs`). This
+  // page reads no field of `source` for it. When no folder is named (a spec
+  // from before the beta, or a folder nothing builds) the page shows the same
+  // message the command prints, from src/copy/, and links nothing.
+  const home = bookHome(specText);
   const named = home.status === 'ok' || home.status === 'referenced' ? home : null;
   const notice =
-    named === null
-      ? readFileSync(
-          resolve(
-            process.cwd(),
-            home.status === 'unsupported-folder' ? 'src/copy/unsupported-book-folder.txt' : 'src/copy/predates-beta.txt',
-          ),
-          'utf-8',
-        ).trim()
-      : null;
+    home.status === 'ok' || home.status === 'referenced'
+      ? null
+      : readFileSync(resolve(process.cwd(), 'src/copy', REFUSAL_FILE[home.status]), 'utf-8').trim();
   const inPackage = named?.inPackage ?? false;
 
   // Publish surfaces, derived entirely from the spec. The PDF is committed
