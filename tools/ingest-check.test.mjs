@@ -366,7 +366,7 @@ test('the words of round two: a yes before a chapter is made, a move that works 
 
   const ingest = flat('.claude/skills/ingest/SKILL.md');
   const added = ingest.slice(ingest.indexOf('A file it reports as added'), ingest.indexOf('A file it reports as missing'));
-  for (const needle of ['only after a yes', '`git ls-files --error-unmatch "raw/manuscript/<file>"`', '`git mv`', 'plain `mv`', 'Do not commit']) {
+  for (const needle of ['only after a yes', '`git ls-files --error-unmatch "raw/manuscript/<file>"`', '`git mv`', 'plain `mv`', 'Do not commit', 'only when nothing is at the destination path', '`mv` and `git mv` alike', 'stop and ask the author', 'never replace']) {
     assert.ok(added.includes(needle), `the added-file step does not say: ${needle}`);
   }
 

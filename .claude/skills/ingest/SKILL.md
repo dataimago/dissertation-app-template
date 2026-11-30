@@ -169,7 +169,12 @@ for each (the check prints the one its name gives; the table decides), and move
 them only after a yes, one quoted path at a time (a name may hold spaces or
 parentheses): with `git mv` if git tracks the file (`git ls-files
 --error-unmatch "raw/manuscript/<file>"` succeeds), with plain `mv` if it does
-not (a file copied in by hand is untracked, and `git mv` refuses it). `git mv`
+not (a file copied in by hand is untracked, and `git mv` refuses it). Move a
+file only when nothing is at the destination path, for `mv` and `git mv` alike:
+check first (`test -e "<destination>"` fails), because plain `mv` replaces a
+file that is already there without a word, and the author's yes was to the
+move, not to losing that file. If something is there, stop and ask the author
+what they want; never replace it and never pick another name yourself. `git mv`
 stages the move and nothing else; tell the author it is staged. Do not commit.
 
 A file it reports as missing may have been removed on purpose. Show the author
@@ -289,7 +294,8 @@ add **Proposed refinements to your answers**: for each proposal, your words
 and the proposed text side by side, the evidence, and how to accept, edit or
 decline it; nothing in it has been applied yet. If any `.bib` is in
 `raw/research/`, add **Your references**: each file with its entry count, that
-the thesis cites from `references.bib` in the book folder and not from `raw/`,
+the thesis cites from `references.bib` in the book folder (`node tools/book-home.mjs`
+names it) and not from `raw/`,
 and that asking "add my references to the thesis" copies the entries there
 (`AGENTS.md`, "When the user asks for help"); `/ingest` itself writes nothing in
 the book. If any draft is in `raw/drafts/`, say that it is kept there unchanged
