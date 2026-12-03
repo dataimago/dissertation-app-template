@@ -617,7 +617,7 @@ test('review round 1: a source of the same name elsewhere in raw/ does not make 
   } finally { rmSync(moved, { recursive: true, force: true }); }
 });
 
-test('review round 1: a .log or .out the author keeps is tracked by git and counted by the check; a build log is neither', () => {
+test('review round 1: a .log or .out the author keeps is counted by the check (git ignores a .log until the author adds it); a build log is not counted', () => {
   const root = repo({ 'raw/code/analysis.log': 'invented Stata log\n', 'raw/code/model.out': 'invented\n', 'raw/drafts/thesis.tex': '% invented\n', 'raw/drafts/thesis.log': '' });
   try {
     listInManifest(root, [['thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
@@ -629,15 +629,14 @@ test('review round 1: a .log or .out the author keeps is tracked by git and coun
     listInManifest(root, [['analysis.log', 'code', 'raw/code/analysis.log'], ['model.out', 'code', 'raw/code/model.out']]);
     assert.equal(check(root).status, 0, check(root).out);
   } finally { rmSync(root, { recursive: true, force: true }); }
-  // git: a log filed under raw/ is not ignored; one still in the inbox is
+  // review round 2: git still ignores every .log (generate.yml runs `git add .`, and a
+  // log may hold paths and names); the author adds one they want kept, themselves
   const g = mkdtempSync(join(tmpdir(), 'ingest-gitignore-'));
   try {
     cpSync(join(REPO, '.gitignore'), join(g, '.gitignore'));
     spawnSync('git', ['init', '-q'], { cwd: g });
     const ignored = (rel) => spawnSync('git', ['check-ignore', '-q', rel], { cwd: g }).status === 0;
-    assert.equal(ignored('raw/code/analysis.log'), false, 'git ignores a log filed in raw/code/');
-    assert.equal(ignored('raw/inbox/analysis.log'), true, 'git no longer ignores the inbox');
-    assert.equal(ignored('npm-debug.log'), true, 'git no longer ignores a log outside raw/');
+    for (const rel of ['raw/code/analysis.log', 'raw/manuscript/thesis.log', 'raw/inbox/analysis.log', 'npm-debug.log']) assert.equal(ignored(rel), true, rel);
   } finally { rmSync(g, { recursive: true, force: true }); }
   const ignoreLines = read('raw/.ingestignore').split('\n').map((l) => l.trim());
   assert.ok(!ignoreLines.includes('**/*.log') && !ignoreLines.includes('**/*.out'), 'raw/.ingestignore still hides every .log or .out');
@@ -761,7 +760,7 @@ test("the assistant's run: the skill leaves no choice open on the lock, dates, t
   // one form of date
   assert.ok(ingest.includes('Every `<date>` this skill writes is the day of the run as `YYYY-MM-DD`'), 'the skill does not fix the form of a date');
   // the manifest's top lines, a second run, and a file moved but not yet committed
-  for (const needle of ['`Status: ingested`', '`Last ingest: <date>`', 'On a re-run, rewrite `raw/MANIFEST.md` whole', 'keep every row of an earlier run', 'rewrite the report whole', 'appended to `wiki/log.md`', 'a file moved into a category and not yet committed is `yes`']) {
+  for (const needle of ['`Status: ingested`', '`Last ingest: <date>`', 'On a re-run, rewrite `raw/MANIFEST.md` whole', 'keep every row of an earlier run', 'rewrite the report whole', 'appended to `wiki/log.md`', 'a file moved into a category that git tracks and not yet committed is `yes`']) {
     assert.ok(ingest.includes(needle), `the skill does not say: ${needle}`);
   }
   // the count is the check's own line, not npm's banner
@@ -786,4 +785,16 @@ test('the skill and AGENTS.md name every reason the check is red, the border and
   // one form of date, and a work item's id is the one place it loses its dashes
   assert.doesNotMatch(ingest, /a status or a file name alike/);
   assert.ok(ingest.includes("a work item's id and file name (step 6) carry it without dashes"));
+});
+
+test('review round 2: "Kept in git?" is yes only where git will track the file, never for raw/private/ or a .log', () => {
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  assert.doesNotMatch(skill, /a file moved into a category and not yet committed is `yes`/);
+  for (const needle of [
+    'a file moved into a category that git tracks and not yet committed is `yes`',
+    'A file moved to `raw/private/` is `no: private`, and the report never asks the author to commit it',
+    '`no: git ignores .log files`',
+    '`git add -f -- "raw/<category>/<file>.log"`',
+  ]) assert.ok(skill.includes(needle), `the skill does not say: ${needle}`);
+  assert.doesNotMatch(skill, /git does not ignore a `\.log` under a category folder/);
 });

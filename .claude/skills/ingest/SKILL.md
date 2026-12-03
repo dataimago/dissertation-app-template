@@ -107,7 +107,7 @@ then a light look at text files and **only the header row** of tabular ones:
 | `thesis-formatting` | institutional formatting guidelines, sample front matter; a class or style file (`.cls`, `.sty`) that is not part of a finished dissertation being brought in | `raw/thesis-formatting/` |
 | `data` | `.csv`, `.tsv`, `.xlsx`, `.rds`, `.rda`, `.parquet`, `.sav`, `.dta`, `.sas7bdat`, `.json` data dumps | `raw/data/` — listed and characterised (rows unknown, columns from the header), never opened further |
 | `private` | any file whose **name or header row** suggests personal identifiers — name, address, email, phone, SSN, student id, DOB, IP — and anything the author flags | `raw/private/` (gitignored) |
-| `byproduct` | `.aux`, `.bbl`, `.blg`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store`; `.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd (in `raw/inbox/`, also once you have moved that file out of the same inbox folder, as its manifest row's Item cell records): a Stata or SAS log, or a program's `.out`, with no such file is not a byproduct, and goes by the rows above or is `unknown` | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there; git does not ignore a `.log` under a category folder, because an author's log there is theirs, so a build log beside its source there is the author's to leave out of their commit) |
+| `byproduct` | `.aux`, `.bbl`, `.blg`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store`; `.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd (in `raw/inbox/`, also once you have moved that file out of the same inbox folder, as its manifest row's Item cell records): a Stata or SAS log, or a program's `.out`, with no such file is not a byproduct, and goes by the rows above or is `unknown` | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there) |
 | `unknown` | anything else | ask the author in the report; leave in `raw/inbox/`, where `npm run ingest:check` keeps it listed until it has a place (step 6) |
 
 A real R package (a folder holding a `DESCRIPTION`) is not copied into
@@ -239,7 +239,7 @@ stays red and the report says why.
 
 Then write **`raw/MANIFEST.md`**: the table from its template, one row per
 item as the author brought it — class, new location, kept in git (yes / no:
-private / no: byproduct / no: too large), why. The Item cell of a file from the inbox is its path there, `raw/inbox/<its path>`, alone in its
+private / no: byproduct / no: too large / no: git ignores .log files), why. The Item cell of a file from the inbox is its path there, `raw/inbox/<its path>`, alone in its
 cell: that is how the check knows a `.log` or `.out` left in the inbox had its
 source beside it before you moved the source. A file left in the inbox for
 the author's answer gets a row too: class `unknown`, its location
@@ -250,8 +250,13 @@ path from the repository root, alone in its cell (`raw/research/refs.bib`):
 path. A folder the author brought as one item may have one row, its path ending
 in a slash (`raw/code/project/`), which lists every file under it; a category
 itself (`raw/code/`) lists nothing. "Kept in git?" says where the file will be,
-not what is committed: a file moved into a category and not yet committed is
-`yes`, because committing it is the author's (say so in the report). The top
+not what is committed: a file moved into a category that git tracks and not yet committed is
+`yes`, because committing it is the author's (say so in the report). A file moved to `raw/private/` is `no: private`, and the report never asks the author to commit it. A `.log` filed in a category
+(an author's Stata or SAS log) is `no: git ignores .log files`: git ignores
+every `.log`, so a build log never enters history by accident. If the author
+wants theirs in the repository, the report gives them the command to add it
+themselves, `git add -f -- "raw/<category>/<file>.log"` with its path filled
+in; you never run it. The top
 of the file is two lines, `Status: ingested` and `Last ingest: <date>`
 (`Status: stand-alone` in a stand-alone run). On a re-run, rewrite
 `raw/MANIFEST.md` whole: keep every row of an earlier run, its "Now at" updated
