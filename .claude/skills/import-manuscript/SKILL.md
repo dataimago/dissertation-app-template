@@ -23,21 +23,29 @@ difference there. If that list is missing, or lists no file, read what
 you, decides whether the folder holds a dissertation: `LOCKED.md`, the
 `.gitkeep` every repository starts with and build byproducts are not one.
 
-- `LOCKED.md` says the dissertation stays in a referenced repository: a list
-  with no file lines is right, and you go on. If the list is missing, stop and
-  run `/ingest` first; it writes the list.
+- `node tools/book-home.mjs` prints `home: referenced` (the dissertation stays
+  in the referenced repository): a list with no file lines is right, and you
+  go on. If the list is missing, stop and run `/ingest` first; it writes the
+  list.
 - The list is missing and the check does not print the line below (the folder
   holds files of a dissertation): stop and run `/ingest` first; it writes the
   list.
-- The check prints `no file of a dissertation is in it yet` and nothing is
-  referenced: version 1.0 has not arrived, whether or not the list exists.
-  Running `/ingest` now would change nothing, because it writes no
-  list for a folder with no dissertation in it, so do not send the author there empty-handed. Stop,
-  derive no chapter, and tell the author the one thing that moves this forward:
-  put the dissertation's files (its sources, and its PDF if there is one) in
-  `raw/inbox/`, then run `/ingest`, which files them in `raw/manuscript/` and
-  writes the list. `/import-manuscript` runs after that. Put nothing in
-  `raw/manuscript/` yourself.
+- The check prints `no file of a dissertation is in it yet` and
+  `node tools/book-home.mjs` does not print `home: referenced`: version 1.0
+  has not arrived, whether or not the list exists. Stop, derive no chapter,
+  and put nothing in `raw/manuscript/` yourself. What moves this forward
+  depends on the inbox:
+  - The check also lists files unsorted in `raw/inbox/`: the dissertation may
+    be waiting there. Tell the author to run `/ingest` now, which files the
+    dissertation's files in `raw/manuscript/` and writes the list (and asks
+    them about any file it cannot place). `/import-manuscript` runs after that.
+  - The inbox is empty (the check lists nothing unsorted): running `/ingest`
+    now would change nothing, because it writes no list for a folder with no
+    dissertation in it, so do not send the author there empty-handed. Tell
+    them the one thing that moves this forward: put the dissertation's files
+    (its sources, and its PDF if there is one) in `raw/inbox/`, then run
+    `/ingest`, which files them in `raw/manuscript/` and writes the list.
+    `/import-manuscript` runs after that.
 
 A file the author brought later is never part of this
 import, wherever `/ingest` filed it: `raw/drafts/`, `raw/research/`,

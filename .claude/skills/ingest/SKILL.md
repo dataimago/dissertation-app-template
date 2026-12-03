@@ -8,10 +8,13 @@ description: The first act after cloning, and any time raw/ changes — classify
 One skill, three doors. Whether the author arrived with interview answers and
 a few uploads, a folder of everything, or an R package, this is how `raw/`
 becomes `wiki/`. Read `KNOWLEDGE.md` first; it is the contract this skill
-executes. Read `dataimago-spec.yaml` second: `source.case`,
-`source.rPackage`, `source.referencedRepo` and
-`vertical.dissertation.thesis.manuscript.status` decide what the steps below
-do. The re-run mode is **not** a spec field: it is the rule in
+executes. Run `node tools/book-home.mjs` second: its `home:` line, never the
+spec's `source` fields, says the layout, and `home: referenced` means the
+author's whole dissertation is a repository of its own, read in place.
+Whether a finished dissertation was imported is said by the lock,
+`raw/manuscript/LOCKED.md`, not by a spec field. Then read
+`dataimago-spec.yaml`, for the author's interview answers (step 4, step 5)
+and the referenced repository's address (`source.referencedRepo`). The re-run mode is **not** a spec field: it is the rule in
 `KNOWLEDGE.md` (merge by default; `/ingest --bootstrap` to overwrite seeded
 pages). An R-package repo whose spec carries `vertical.rpkg.knowledge.wikiMode`
 is honoured; a dissertation spec never gains that field.
@@ -77,8 +80,9 @@ into `raw/inbox/` together, and `/ingest` runs in full, reusing them (step 0).
   is gone, and keep every gap the author has since answered as answered,
   citing their answer. Then move the three files, unedited, to
   `raw/inventory/stand-alone/` as the record of that run.
-- `source.referencedRepo` set (the author's whole dissertation is already a
-  repository)? Read it in place — clone it read-only beside this repo if it is
+- `node tools/book-home.mjs` prints `home: referenced` (the author's whole
+  dissertation is already a repository, at the address in
+  `source.referencedRepo`)? Read it in place — clone it read-only beside this repo if it is
   not already there — and treat its tree as the inbox; nothing is copied in.
 
 ## 1. Classify (the archive rule: classify everything, store what is safe)
@@ -149,23 +153,28 @@ dissertation and nothing else. By the state step 0 found:
   sorted, leaving out `LOCKED.md`, `.gitkeep` and build byproducts (the
   `byproduct` row: they are not part of version 1.0, and the check does not
   count them). Write it too, with no file
-  lines, when `LOCKED.md` says the dissertation stays in a referenced
-  repository. Whether the folder holds a file of the dissertation is the
+  lines, when `node tools/book-home.mjs` prints `home: referenced` (the
+  dissertation stays in the referenced repository). Whether the folder holds a file of the dissertation is the
   check's to say, by the same rule that leaves files out of the record
   (`LOCKED.md`, the `.gitkeep` every repository starts with and build
   byproducts are not one): if `npm run ingest:check` prints `no file of a
-  dissertation is in it yet` and nothing is referenced,
-  version 1.0 has not arrived: write no record. Say so in the report and in
+  dissertation is in it yet` and `node tools/book-home.mjs` does not print
+  `home: referenced`, version 1.0 has not arrived: write no record. Say so in the report and in
   the hand-off (step 7): the author puts the dissertation's files in
   `raw/inbox/` and runs `/ingest` again, which files them here and writes the
   record. Until then `/import-manuscript` is not the next step: it has nothing
   to derive chapters from. One case is different: the
   folder already holds files of the dissertation, the record is missing, and `raw/MANIFEST.md`
   shows an earlier ingest (its `Status:` is not `no ingest yet`). That
-  repository was set up before this record existed. Write the record first,
-  from what the folder holds now, in the same form and leaving out the same
-  files (`LOCKED.md`, `.gitkeep`, build byproducts), and sort the inbox as
-  **recorded**.
+  repository was set up before this record existed. Show the author the list
+  you would write, from what the folder holds now, in the same form and
+  leaving out the same files (`LOCKED.md`, `.gitkeep`, build byproducts), and
+  write it only after their yes: what is in the folder now may hold a file
+  that was never part of version 1.0. If they say a file in it is not, leave
+  its line out; the check then reports that file as added after version 1.0,
+  and it is moved as below, after a yes. Until they answer, write no record,
+  say so in the report, and file nothing in `raw/manuscript/`. Either way
+  sort the inbox as **recorded**: nothing new goes to `raw/manuscript/`.
 - **Recorded.** Nothing is added to `raw/manuscript/`, by you or by a
   classification. What arrives now is filed by the table's other rows: a `.bib`
   to `raw/research/`, the author's `.tex`, `.Rnw`, `.qmd`, `.docx` and a later
@@ -407,10 +416,11 @@ Tell the author, in three lines: what is now in `wiki/`, what needs them (the
 gaps, any file still waiting in `raw/inbox/` for their answer, and any
 proposal from their package still `proposed`), and — if
 `raw/manuscript/LOCKED.md` exists, `raw/inventory/version-1.0-files.txt` exists
-(with the dissertation's files in it, or with none because the dissertation
-stays in a referenced repository) and no `.qmd` chapters do — that the next step is `/import-manuscript`. If the
+(with the dissertation's files in it, or with none because
+`node tools/book-home.mjs` prints `home: referenced`) and no `.qmd` chapters do — that the next step is `/import-manuscript`. If the
 lock exists and version 1.0 has not arrived (step 1: `npm run ingest:check`
-prints `no file of a dissertation is in it yet` and nothing is referenced), the
+prints `no file of a dissertation is in it yet` and `node tools/book-home.mjs`
+does not print `home: referenced`), the
 next step is theirs, never
 `/import-manuscript`: the dissertation's files go in `raw/inbox/`, then
 `/ingest` again.

@@ -533,7 +533,7 @@ test('a lock with no dissertation behind it is not a loop: both skills send the 
     assert.ok(before.includes(needle), `import-manuscript, a dissertation present and no list, does not say: ${needle}`);
   }
   const empty = pre.slice(at);
-  for (const needle of ['version 1.0 has not arrived', 'whether or not the list exists', 'Running `/ingest` now would change nothing', 'in `raw/inbox/`', 'then run `/ingest`', 'writes the list', 'derive no chapter', 'Put nothing in `raw/manuscript/` yourself']) {
+  for (const needle of ['version 1.0 has not arrived', 'whether or not the list exists', 'running `/ingest` now would change nothing', 'in `raw/inbox/`', 'then run `/ingest`', 'writes the list', 'derive no chapter', 'put nothing in `raw/manuscript/` yourself']) {
     assert.ok(empty.includes(needle), `import-manuscript, lock and no dissertation, does not say: ${needle}`);
   }
 
@@ -624,4 +624,72 @@ test("the layout lines and CI's warning say what the check does: the inbox is no
   for (const needle of ['not in your knowledge base', 'unsorted in raw/inbox/', 'raw/manuscript/', 'version 1.0', 'wiki/', 'could not be checked']) {
     assert.ok(warning.includes(needle), `CI's warning does not name: ${needle}`);
   }
+});
+
+/** The numbered list of writes under raw/ in a manual, whitespace collapsed. */
+function writesList(manual) {
+  const text = read(manual);
+  const at = text.indexOf('The skills make these writes under `raw/`');
+  assert.ok(at > 0, `${manual} does not list the writes under raw/`);
+  const end = text.indexOf('Beyond these, a skill creates or changes no other file under `raw/`.', at);
+  assert.ok(end > at, `${manual}: the list does not end by saying there are no others`);
+  return text.slice(at, end).replace(/\s+/g, ' ');
+}
+
+test('both manuals list every write the skills make under raw/, and when, in the same words', () => {
+  const agents = writesList('AGENTS.md');
+  assert.equal(writesList('KNOWLEDGE.md'), agents, 'AGENTS.md and KNOWLEDGE.md list the writes differently');
+  for (const needle of [
+    'moves each file out of `raw/inbox/`', // the sort
+    '`raw/MANIFEST.md`', '`raw/inventory/corpus-inventory.yaml`', '`raw/inventory/package-proposals.md`', '`raw/inventory/stand-alone/`', // its records
+    'writes `raw/inventory/version-1.0-files.txt`', 'only after the author has seen the list and said yes', '`home: referenced`', // the record, and when
+    'added to `raw/manuscript/` after version 1.0 was recorded out to the folder it belongs in', // a late file out
+    'puts back a version 1.0 file that is missing from `raw/manuscript/`', // a missing file back
+    'belonged to version 1.0 and was left out', '`# added <date>: <path> ("<their words>")`', // a left-out file in
+    '`# removed <date>: <path> ("<their words>")`', // a removal recorded
+    'appends one sentence to `raw/manuscript/LOCKED.md`', // /import-manuscript
+  ]) assert.ok(agents.includes(needle), `the list of writes does not say: ${needle}`);
+});
+
+test('an older repository gets its version 1.0 record only on the author\'s word', () => {
+  const ingest = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  const older = ingest.slice(ingest.indexOf('One case is different'), ingest.indexOf('- **Recorded.**'));
+  assert.doesNotMatch(older, /Write the record first, from what the folder holds now/);
+  for (const needle of ['Show the author the list', 'write it only after their yes', 'Until they answer, write no record', 'sort the inbox as **recorded**']) {
+    assert.ok(older.includes(needle), `the older-repository case does not say: ${needle}`);
+  }
+});
+
+test('every manual that says nothing is added to version 1.0 names the one exception', () => {
+  for (const manual of ['AGENTS.md', 'KNOWLEDGE.md', 'raw/README.md', 'README.md']) {
+    const text = read(manual).replace(/\s+/g, ' ');
+    assert.match(text, /left out of version 1\.0|belonged to version 1\.0 and was left out/, `${manual} does not name the left-out exception`);
+  }
+  const agents = read('AGENTS.md').replace(/\s+/g, ' ');
+  const lock = agents.slice(agents.indexOf('- **If `raw/manuscript/LOCKED.md` exists, it governs.**'));
+  assert.match(lock.slice(0, 1200), /none is added[^.]*except a file the author names as left out of version 1\.0/);
+  assert.match(read('raw/README.md').replace(/\s+/g, ' '), /nothing is added to it[^|]*left out of version 1\.0/);
+  assert.match(read('README.md').replace(/\s+/g, ' '), /nothing you bring later is added to them[^.]*left out of version 1\.0/);
+});
+
+test('a referenced repository is decided by the home: referenced line, never by reading LOCKED.md', () => {
+  for (const doc of ['.claude/skills/ingest/SKILL.md', '.claude/skills/import-manuscript/SKILL.md', 'AGENTS.md', 'KNOWLEDGE.md']) {
+    const text = read(doc).replace(/\s+/g, ' ');
+    assert.doesNotMatch(text, /`LOCKED\.md` says the dissertation stays/, doc);
+    assert.doesNotMatch(text, /nothing is referenced/, doc);
+    assert.ok(text.includes('`home: referenced`'), `${doc} does not decide by the home: referenced line`);
+  }
+  const ingest = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  assert.doesNotMatch(ingest, /`source\.referencedRepo` set \(/);
+});
+
+test('/import-manuscript says /ingest would change nothing only when the inbox is empty', () => {
+  const imp = read('.claude/skills/import-manuscript/SKILL.md').replace(/\s+/g, ' ');
+  const pre = imp.slice(imp.indexOf('Preconditions:'), imp.indexOf('## 1.'));
+  const waiting = pre.indexOf('The check also lists files unsorted in `raw/inbox/`');
+  const empty = pre.indexOf('The inbox is empty');
+  assert.ok(waiting > 0 && empty > waiting, 'the not-arrived case does not split on the inbox');
+  assert.ok(pre.slice(waiting, empty).includes('run `/ingest`'), 'with the dissertation waiting in the inbox, it does not send the author to /ingest');
+  assert.ok(!pre.slice(0, empty).includes('would change nothing'), '"would change nothing" is said before the inbox is known to be empty');
+  assert.ok(pre.slice(empty).includes('would change nothing'));
 });
