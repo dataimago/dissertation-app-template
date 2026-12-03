@@ -21,11 +21,18 @@
 //    (isVersionOneFile in tools/ingest-classes.mjs) are not counted, present or gone,
 //    and raw/.ingestignore has no say here: the author's list cannot hide a
 //    file in the locked folder.
+// 4. /ingest kept to its side of wiki/ (tools/ingest-border.mjs): since the
+//    last commit nothing changed under wiki/generated/ (dataimago::ai()'s
+//    pages), no page whose `generator:` is not /ingest's own was changed, and
+//    every page /ingest wrote from the author's R package or the generator's
+//    pages is one the author accepted (raw/inventory/package-proposals.md).
+//    The first two need git; outside a repository the check says so.
 //
 // Exit 1 on any of them, so the author (and CI, as a reminder) can see it.
 import fs from 'node:fs';
 import path from 'node:path';
 import { VERSION_ONE_RECORD, isVersionOneFile, placeFor } from './ingest-classes.mjs';
+import { GENERATED, PROPOSALS, borderChanges, sourcesOf, unacceptedPages } from './ingest-border.mjs';
 
 const root = process.cwd();
 const rawDir = path.join(root, 'raw');
@@ -60,15 +67,9 @@ const rawFiles = allFiles.filter(rel => inInbox(rel) ? !placeholder(rel) && !byp
 const cited = new Set();
 const wikiDir = path.join(root, 'wiki');
 if (fs.existsSync(wikiDir)) {
-  for (const f of walk(wikiDir).filter(f => /\.(md|qmd)$/.test(f))) {
-    const txt = fs.readFileSync(f, 'utf8');
-    const m = txt.match(/^---\n([\s\S]*?)\n---/);
-    if (!m) continue;
-    const fm = m[1];
-    const s = fm.match(/^sources:\s*\n((?:\s+-\s+.*\n?)+)/m) || fm.match(/^sources:\s*\[(.*)\]/m);
-    if (!s) continue;
-    const items = s[1].includes('\n') ? s[1].split('\n').map(l => l.replace(/^\s*-\s*/, '').trim()) : s[1].split(',').map(x => x.trim());
-    for (const it of items) { const v = it.replace(/^["']|["']$/g, ''); if (v.startsWith('raw/')) cited.add(v.slice(4)); }
+  // A link is never opened: it may point into raw/private/.
+  for (const f of walk(wikiDir).filter(f => /\.(md|qmd)$/.test(f) && !fs.lstatSync(f).isSymbolicLink())) {
+    for (const v of sourcesOf(fs.readFileSync(f, 'utf8'))) if (v.startsWith('raw/')) cited.add(v.slice(4));
   }
 }
 const manifest = fs.existsSync(path.join(rawDir, 'MANIFEST.md')) ? fs.readFileSync(path.join(rawDir, 'MANIFEST.md'), 'utf8') : '';
@@ -143,4 +144,19 @@ if (gone.length) {
 if (notArrived) {
   console.log("raw/manuscript/ is locked and no file of a dissertation is in it yet (LOCKED.md, .gitkeep and build byproducts are not counted). Unless the dissertation stays in a referenced repository, version 1.0 has not arrived: put the dissertation's files in raw/inbox/ and run /ingest.");
 }
-if (unsorted.length || missing.length || added.length || gone.length) process.exit(1);
+// 4. The border in wiki/.
+const border = borderChanges(root);
+const unaccepted = unacceptedPages(root);
+if (!border.checked) {
+  console.log(`not a git repository, so changes under ${GENERATED}/ and to pages of another generator cannot be seen here`);
+}
+if (border.violations.length) {
+  console.log(`changed where /ingest never writes since the last commit (${GENERATED}/ is dataimago::ai()'s, and a page whose generator: is not /ingest's own is not /ingest's to edit).`);
+  console.log(`If dataimago::ai() or you made a change, it stands: commit it yourself. If /ingest made it, the command under each path puts back that one path and touches nothing else. These commands are for you, the author, to run: /ingest does not run them.`);
+  for (const v of border.violations) console.log(`  ${v.path} (${v.why})\n    put back: ${v.fix}`);
+}
+if (unaccepted.length) {
+  console.log(`written by /ingest from your R package or the generator's pages without your yes (no row of ${PROPOSALS} with this page and the status accepted):`);
+  for (const p of unaccepted) console.log('  ' + p);
+}
+if (unsorted.length || missing.length || added.length || gone.length || border.violations.length || unaccepted.length) process.exit(1);

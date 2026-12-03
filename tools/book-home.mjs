@@ -24,6 +24,15 @@
 // repository holds the manuscript; its working chapters, once imported, are
 // thesis/ here). `package folder` is printed for `home: package` only.
 //
+// With `home: app` and an existing R package linked, one more line names it:
+//
+//   linked package: packages/r-packages/janepkg
+//
+// It is there to be read (/ingest reads it, through tools/ingest-sources.mjs)
+// and is never a place to write: the book is still thesis/ here. It is printed
+// only for a folder of the one built form, packages/r-packages/<name>; any
+// other path names no linked package and changes nothing else.
+//
 // No folder is named (exit 1):
 //
 //   no book folder: <the message for the author, from src/copy/>
@@ -71,11 +80,12 @@ const PACKAGE_ROOT = /^packages\/r-packages\/(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
 /**
  * @typedef {{ status: 'ok' | 'referenced', home: 'app' | 'package' | 'referenced',
  *   inPackage: boolean, bookFolder: string, chapters: string, pathInRepo: string,
- *   packageFolder: string | null }} NamedHome
+ *   packageFolder: string | null, linkedPackage: string | null }} NamedHome
  *   `bookFolder` holds `_quarto.yml`, from this repository's root; `pathInRepo`
  *   is the same folder inside the repository that holds it (what that
  *   repository's build watches); `packageFolder` is the submodule, for
- *   `home: package` only.
+ *   `home: package` only; `linkedPackage` is an existing package the author
+ *   linked, for `home: app` only, to be read and never written in.
  * @typedef {{ status: 'predates-beta' | 'unsupported-book-folder' }} Refusal
  * @typedef {NamedHome | Refusal} BookHome
  */
@@ -196,12 +206,25 @@ function readSource(text) {
 }
 
 /**
+ * The folder of an R package as `source.rPackage` gives it: `submodulePath`,
+ * or packages/r-packages/<name> when that is unset (absent, null, ~ or
+ * empty). Null when it is not of the one built form.
+ * @param {Record<string, any>} pkg
+ * @returns {string | null}
+ */
+function packageRoot(pkg) {
+  const root = pkg.submodulePath ? pkg.submodulePath : `packages/r-packages/${pkg.name}`;
+  return PACKAGE_ROOT.test(root) ? root : null;
+}
+
+/**
  * @param {'app' | 'package' | 'referenced'} home
  * @param {string} bookFolder
  * @param {string | null} packageFolder
+ * @param {string | null} [linkedPackage]
  * @returns {NamedHome}
  */
-function at(home, bookFolder, packageFolder) {
+function at(home, bookFolder, packageFolder, linkedPackage = null) {
   return {
     status: home === 'referenced' ? 'referenced' : 'ok',
     home,
@@ -210,6 +233,7 @@ function at(home, bookFolder, packageFolder) {
     chapters: `${bookFolder}/chapters`,
     pathInRepo: home === 'package' ? BOOK_FOLDER.package : BOOK_FOLDER.app,
     packageFolder,
+    linkedPackage,
   };
 }
 
@@ -229,14 +253,17 @@ export function bookHome(specText) {
   // Compared as written: a path left out is the default the schema fills in.
   const pathIs = (folder) => !('path' in home) || home.path === folder;
   switch (home.repo) {
-    case 'app':
-      return pathIs(BOOK_FOLDER.app) ? at('app', BOOK_FOLDER.app, null) : UNSUPPORTED;
+    case 'app': {
+      if (!pathIs(BOOK_FOLDER.app)) return UNSUPPORTED;
+      // An existing package linked: named to be read, at the built form only.
+      const linkedPackage = pkg && (pkg.name || pkg.submodulePath) ? packageRoot(pkg) : null;
+      return at('app', BOOK_FOLDER.app, null, linkedPackage);
+    }
     case 'package': {
       if (!pkg || (!pkg.name && !pkg.submodulePath)) return PREDATES;
       if (!pathIs(BOOK_FOLDER.package)) return UNSUPPORTED;
-      // Unset (absent, null, ~ or empty) means packages/r-packages/<name>.
-      const root = pkg.submodulePath ? pkg.submodulePath : `packages/r-packages/${pkg.name}`;
-      if (!PACKAGE_ROOT.test(root)) return UNSUPPORTED;
+      const root = packageRoot(pkg);
+      if (!root) return UNSUPPORTED;
       return at('package', `${root}/${BOOK_FOLDER.package}`, root);
     }
     case 'referenced':
@@ -259,6 +286,7 @@ export function report(specText, root) {
   if (home.status === 'ok' || home.status === 'referenced') {
     const lines = [`book folder: ${home.bookFolder}`, `chapters: ${home.chapters}`, `home: ${home.home}`];
     if (home.packageFolder) lines.push(`package folder: ${home.packageFolder}`);
+    if (home.linkedPackage) lines.push(`linked package: ${home.linkedPackage}`);
     return { code: 0, lines };
   }
   const message = readFileSync(join(root, 'src', 'copy', REFUSAL_FILE[home.status]), 'utf8').trim();

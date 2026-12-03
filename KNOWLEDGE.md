@@ -32,6 +32,8 @@ wiki/         the structured knowledge the AI maintains from raw/ — you own th
   theories/  methods/  findings/  arguments/    the research domain's synthesis pages
   analyses/     synthesized themes, comparisons, open questions; ingest-report.md
   connections/  how ideas (or your app ↔ package) relate
+  generated/    <package>/: dataimago::ai()'s pages about your R package, which it
+                rewrites; /ingest reads them and never writes here
 thesis/       your chapters as .qmd (no R package, or an existing one; a referenced repository's once /import-manuscript makes them; a new R package's are in its ui/www/)
 ```
 
@@ -41,7 +43,13 @@ thesis/       your chapters as .qmd (no R package, or an existing one; a referen
   changes: classify what is in `raw/` (and `raw/inbox/`), write `raw/MANIFEST.md`
   and `raw/inventory/corpus-inventory.yaml`, write one `wiki/sources/` page per
   source, seed the synthesis pages, and end with `wiki/analyses/ingest-report.md`
-  plus one work item per gap. Idempotent: re-run it whenever you add material.
+  plus one work item per gap. If you have an R package (or `wiki/generated/`
+  exists), it also reads what `node tools/ingest-sources.mjs` lists, in place and
+  without changing it, and proposes pages and bibliography entries from it one
+  by one in `raw/inventory/package-proposals.md`: it writes a page only after
+  your yes, keeps your answers on a re-run, and an entry you accepted reaches
+  `references.bib` when you ask "Add my references to the thesis".
+  Idempotent: re-run it whenever you add material.
 - **Import manuscript (`/import-manuscript`)** — only if `raw/manuscript/LOCKED.md`
   exists: derive version 1.0 of your chapters as `.qmd` from your sources
   (`.tex`, `.Rnw`, `.docx`; PDF last). `raw/manuscript/` stays authoritative.
@@ -67,7 +75,7 @@ title: …
 type: source | theory | method | finding | argument | analysis | connection | overview | glossary | log
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
-sources: [raw/research/rubin-1976.pdf]     # raw/ paths this page rests on, or wiki pages
+sources: [raw/research/rubin-1976.pdf]     # raw/ paths this page rests on, wiki pages, or a path node tools/ingest-sources.mjs lists (packages/r-packages/…, wiki/generated/…)
 tags: [..]
 curated: false                              # set true once you have edited it — /ingest then never overwrites it
 generator: dissertation-app-template/ingest # on seeded pages only
@@ -88,8 +96,17 @@ machine-checkable: a page without it is a guess.
   missing from `raw/manuscript/`, with `git restore --source=<commit> --worktree
   -- "raw/manuscript/<file>"`, as git has it, byte for byte: that is not a rewrite
   of the manuscript, and the AI will never commit it for you.)
+  `/ingest` also keeps its own records under `raw/`, which are not your files:
+  `raw/MANIFEST.md` and the files of `raw/inventory/`, among them
+  `raw/inventory/package-proposals.md`, where it writes each proposal from your
+  R package and your answer to it. Beyond those records and the moves above, it
+  creates or changes no other file under `raw/`.
 - **Evidence or silence.** A claim you cannot cite to a `raw/` path (and, where
-  it matters, a line or page) does not go in the wiki; open a gap instead.
+  it matters, a line or page) does not go in the wiki; open a gap instead. A
+  page you accepted from your R package may also cite a path that
+  `node tools/ingest-sources.mjs` lists: a file of the package or a page under
+  `wiki/generated/`. Such a page says what the package's documentation says,
+  never your argument, findings or contribution.
 - Never open `raw/private/` (the harness is denied from it) and never read a
   data file beyond its header row.
 - If `raw/manuscript/LOCKED.md` exists it governs: the manuscript is authoritative
@@ -97,7 +114,10 @@ machine-checkable: a page without it is a guess.
 - Never fabricate a citation or a result.
 - Re-runs merge by default: `/ingest` never overwrites a page marked
   `curated: true` or a page with no `generator:` line; `/ingest --bootstrap`
-  overwrites seeded pages too. This is a rule of this manual, not a field of
+  overwrites seeded pages too. Either way it never writes under
+  `wiki/generated/` and never edits a page whose `generator:` is not its own
+  (`dissertation-app-template/ingest`); `npm run ingest:check` says so if one
+  was changed. This is a rule of this manual, not a field of
   your spec. `log.md` is only ever appended.
 
 ## The site's look
