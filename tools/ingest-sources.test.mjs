@@ -22,7 +22,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spec } from './book-home.fixtures.mjs';
-import { GENERATED, INGEST_GENERATOR, PROPOSALS, generatorOf } from './ingest-border.mjs';
+import { GENERATED, INGEST_GENERATOR, PROPOSALS, generatorOf, sourcesOf } from './ingest-border.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(join(REPO, rel), 'utf8');
@@ -509,8 +509,11 @@ test('review round 3: the border\'s commands are the author\'s to run, and the s
   });
   const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
   assert.match(skill, /never run `git add`, `git commit`, `git restore`, `git rm` or `git clean` yourself/);
-  assert.match(skill, /explicit yes/);
   assert.match(skill, /A red border result is reported to the author, never cleared by you/);
+  // round 4: no yes turns them into the AI's to run
+  assert.match(skill, /copy each `put back:` line into the report/);
+  assert.match(skill, /never run them, before or after a yes/);
+  assert.doesNotMatch(skill, /before the author's explicit yes/);
 });
 
 test('review round 3: one rule for which accepted rows are bibliography entries, in the skill and in AGENTS.md', () => {
@@ -527,6 +530,31 @@ test('review round 3: one rule for which accepted rows are bibliography entries,
   assert.match(step, /the author may change it/);
   // a link: which page's path the Proposal cell records
   assert.match(step, /For a link, the `Proposal` cell is the path of your page that would carry it/);
+});
+
+test('review round 4: a one-item block sources: list as the last frontmatter field is read, and the gate refuses that page unless accepted', () => {
+  const page = (path) => `---\ntitle: fit_model\ngenerator: ${INGEST_GENERATOR}\nsources:\n  - ${path}\n---\n\nText.\n`;
+  assert.deepEqual(sourcesOf(page(`${PKG}/man/fit_model.Rd`)), [`${PKG}/man/fit_model.Rd`]);
+  assert.deepEqual(sourcesOf(page(`${PKG}/man/fit_model.Rd`).replace(/\n/g, '\r\n')), [`${PKG}/man/fit_model.Rd`]);
+  assert.deepEqual(sourcesOf(`---\nsources:\n  - "raw/research/a.pdf"\n---\n`), ['raw/research/a.pdf']);
+  assert.deepEqual(sourcesOf(`---\nsources:\n  - raw/a.pdf\n  - raw/b.pdf\ntitle: x\n---\n`), ['raw/a.pdf', 'raw/b.pdf']);
+  assert.deepEqual(sourcesOf(`---\nsources: [raw/a.pdf, raw/b.pdf]\n---\n`), ['raw/a.pdf', 'raw/b.pdf']);
+  for (const [name, from] of [['the package', `${PKG}/man/fit_model.Rd`], ['the generated pages', `${GENERATED}/janepkg/sources/fit-model.md`]]) {
+    for (const [status, green] of [['proposed', false], ['refused 2026-12-03', false], ['accepted 2026-12-03', true]]) {
+      withRoot(committed(SPECS.linked, BEFORE), (root) => {
+        put(root, { 'wiki/methods/fit-model.md': page(from), [PROPOSALS]: PROPOSALS_TABLE(status) });
+        const { status: code, out } = check(root);
+        assert.equal(code, green ? 0 : 1, `${name}, ${status}: ${out}`);
+      });
+    }
+  }
+});
+
+test('review round 4: a refused row is not asked again on a re-run; the author reopens it', () => {
+  const skill = read('.claude/skills/ingest/SKILL.md');
+  const step = skill.slice(skill.indexOf('### From the R package'), skill.indexOf('## 4. Synthesis')).replace(/\s+/g, ' ');
+  assert.match(step, /A refused row is not asked again on a re-run; the author reopens it by asking, or by changing its `Status` back to `proposed`\./);
+  assert.doesNotMatch(step, /unless a file it rests on has changed/);
 });
 
 test('the manuals agree: KNOWLEDGE.md and AGENTS.md place the generator\'s folder and the linked package line', () => {

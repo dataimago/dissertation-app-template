@@ -50,9 +50,12 @@ export function generatorOf(text) {
 export function sourcesOf(text) {
   const fm = frontmatter(text);
   if (fm === null) return [];
-  const s = fm.match(/^sources:\s*\n((?:\s+-\s+.*\n?)+)/m) || fm.match(/^sources:\s*\[(.*)\]/m);
-  if (!s) return [];
-  const items = s[1].includes('\n') ? s[1].split('\n').map((l) => l.replace(/^\s*-\s*/, '').trim()) : s[1].split(',').map((x) => x.trim());
+  // The block form is told by which pattern matched, never by whether the
+  // capture holds a newline: a one-item list as the last field holds none.
+  const block = fm.match(/^sources:\s*\n((?:\s+-\s+.*\n?)+)/m);
+  const flow = block ? null : fm.match(/^sources:\s*\[(.*)\]/m);
+  if (!block && !flow) return [];
+  const items = block ? block[1].split('\n').map((l) => l.replace(/^\s*-\s*/, '').trim()) : flow[1].split(',').map((x) => x.trim());
   return items.map((it) => it.replace(/^["']|["']$/g, '')).filter(Boolean);
 }
 

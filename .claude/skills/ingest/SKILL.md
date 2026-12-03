@@ -309,20 +309,18 @@ write**:
    `Proposal` is a citation key is a bibliography entry; a row whose
    `Proposal` is a `wiki/` path is a page and is left out of "Add my
    references to the thesis".
-4. A re-run never proposes a refused row again unless a file it rests on has
-   changed; then it is asked again as a new row, `proposed`, and the refused
-   row stays as it was.
+4. A refused row is not asked again on a re-run; the author reopens it by
+   asking, or by changing its `Status` back to `proposed`.
 
 `npm run ingest:check` refuses what crosses this border: anything changed
 under `wiki/generated/` since the last commit, a changed page whose
 `generator:` is not `dissertation-app-template/ingest`, and a page of yours
 that rests on the package or `wiki/generated/` with no `accepted` row in
 `raw/inventory/package-proposals.md`. A red border result is reported to the
-author, never cleared by you: put the paths it names and the one-path command
-it prints under each in the report. Those commands are the author's. You never
-run `git add`, `git commit`, `git restore`, `git rm` or `git clean` yourself
-for this, and none of them runs before the author's explicit yes in this
-session.
+author, never cleared by you: copy each `put back:` line into the report, with
+the path it names. Those commands are the author's to run. You never run
+`git add`, `git commit`, `git restore`, `git rm` or `git clean` yourself for
+this: you never run them, before or after a yes.
 
 ## 4. Synthesis
 
