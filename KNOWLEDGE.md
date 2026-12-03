@@ -75,7 +75,7 @@ title: …
 type: source | theory | method | finding | argument | analysis | connection | overview | glossary | log
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
-sources: [raw/research/rubin-1976.pdf]     # raw/ paths this page rests on, or wiki pages
+sources: [raw/research/rubin-1976.pdf]     # raw/ paths this page rests on, wiki pages, or a path node tools/ingest-sources.mjs lists (packages/r-packages/…, wiki/generated/…)
 tags: [..]
 curated: false                              # set true once you have edited it — /ingest then never overwrites it
 generator: dissertation-app-template/ingest # on seeded pages only
@@ -97,7 +97,11 @@ machine-checkable: a page without it is a guess.
   -- "raw/manuscript/<file>"`, as git has it, byte for byte: that is not a rewrite
   of the manuscript, and the AI will never commit it for you.)
 - **Evidence or silence.** A claim you cannot cite to a `raw/` path (and, where
-  it matters, a line or page) does not go in the wiki; open a gap instead.
+  it matters, a line or page) does not go in the wiki; open a gap instead. A
+  page you accepted from your R package may also cite a path that
+  `node tools/ingest-sources.mjs` lists: a file of the package or a page under
+  `wiki/generated/`. Such a page says what the package's documentation says,
+  never your argument, findings or contribution.
 - Never open `raw/private/` (the harness is denied from it) and never read a
   data file beyond its header row.
 - If `raw/manuscript/LOCKED.md` exists it governs: the manuscript is authoritative

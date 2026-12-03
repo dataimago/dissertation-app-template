@@ -336,6 +336,24 @@ test('review round 1: the border names one command per path, never a whole-tree 
   }
 });
 
+test('review round 2: a changed link under wiki/ is refused without opening what it points to, and never crashes the check', () => {
+  withRoot(committed(SPECS.linked, { ...BEFORE, 'raw/private/secret.md': '---\ngenerator: SECRET-VALUE\n---\n' }), (root) => {
+    symlinkSync(join(root, 'raw', 'private', 'secret.md'), join(root, 'wiki', 'notes', 'leak.md'));
+    symlinkSync(join(root, 'raw', 'private'), join(root, 'wiki', 'notes', 'folder.md'));
+    const { status, out, err } = check(root);
+    assert.equal(status, 1, out + err);
+    assert.doesNotMatch(out + err, /SECRET-VALUE|TypeError|EISDIR/);
+    assert.ok(out.includes('  wiki/notes/leak.md (a link: not read)'), out);
+    assert.ok(out.includes('  wiki/notes/folder.md (a link: not read)'), out);
+  });
+  // the same link committed earlier is not a change: not opened, not refused
+  withRoot(repo(SPECS.linked, { ...BEFORE, 'raw/private/secret.md': '---\ngenerator: SECRET-VALUE\n---\n' }), (root) => {
+    symlinkSync(join(root, 'raw', 'private', 'secret.md'), join(root, 'wiki', 'sources', 'cites.md'));
+    const { out, err } = check(root);
+    assert.doesNotMatch(out + err, /SECRET-VALUE/);
+  });
+});
+
 test('works without the generated folder: nothing to protect there, and a page /ingest writes there is still red', () => {
   const noGenerated = { ...inPackage(PACKAGE), ...WIKI };
   withRoot(committed(SPECS.linked, noGenerated), (root) => {
@@ -462,6 +480,22 @@ test('review round 1: a re-run keeps every answer, and an accepted bibliography 
   assert.match(request, /Rests on/);
   // and the skill sends the author to that same request
   assert.ok(step.includes('Add my references to the thesis'));
+});
+
+test('review round 2: an accepted citation becomes one BibTeX entry under its Proposal key, and package pages may cite what the tool lists', () => {
+  const agents = read('AGENTS.md');
+  const at = agents.indexOf('- **"Add my references to the thesis"**');
+  const request = agents.slice(at, agents.indexOf('\n- **', at + 1)).replace(/\s+/g, ' ');
+  assert.match(request, /`Proposal` cell is its citation key/);
+  assert.match(request, /only that entry/);
+  assert.match(request, /never the file's text/);
+  for (const field of ['title', 'author', 'year', 'version']) assert.ok(request.includes(field), `the request names no ${field} field`);
+  // the evidence rule and the page contract allow what ingest-sources lists
+  const knowledge = read('KNOWLEDGE.md').replace(/\s+/g, ' ');
+  const rule = knowledge.slice(knowledge.indexOf('**Evidence or silence.**'), knowledge.indexOf('- Never open'));
+  assert.ok(rule.includes('node tools/ingest-sources.mjs'), 'the evidence rule does not admit the paths the tool lists');
+  assert.ok(rule.includes(`${GENERATED}/`));
+  assert.match(knowledge, /sources: \[raw\/research\/rubin-1976\.pdf\] # raw\/ paths[^\n]*packages\/r-packages\//);
 });
 
 test('the manuals agree: KNOWLEDGE.md and AGENTS.md place the generator\'s folder and the linked package line', () => {

@@ -67,7 +67,8 @@ const rawFiles = allFiles.filter(rel => inInbox(rel) ? !placeholder(rel) && !byp
 const cited = new Set();
 const wikiDir = path.join(root, 'wiki');
 if (fs.existsSync(wikiDir)) {
-  for (const f of walk(wikiDir).filter(f => /\.(md|qmd)$/.test(f))) {
+  // A link is never opened: it may point into raw/private/.
+  for (const f of walk(wikiDir).filter(f => /\.(md|qmd)$/.test(f) && !fs.lstatSync(f).isSymbolicLink())) {
     for (const v of sourcesOf(fs.readFileSync(f, 'utf8'))) if (v.startsWith('raw/')) cited.add(v.slice(4));
   }
 }

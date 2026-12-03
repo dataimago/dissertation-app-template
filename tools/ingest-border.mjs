@@ -17,7 +17,7 @@
 // (`npm run ingest:check`) refuses a result that crossed the border. Node
 // alone, no dependency; git only for the border check.
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** The generator's part of the wiki: one folder per package ai() documents. */
@@ -73,6 +73,13 @@ function files(root, dir, keep = () => true) {
 const isDir = (root, rel) => {
   try {
     return lstatSync(join(root, rel)).isDirectory();
+  } catch {
+    return false;
+  }
+};
+const isLink = (root, rel) => {
+  try {
+    return lstatSync(join(root, rel)).isSymbolicLink();
   } catch {
     return false;
   }
@@ -171,10 +178,16 @@ export function borderChanges(root) {
       violations.push({ path, why: `under ${GENERATED}/`, fix: fix(path) });
       continue;
     }
+    // A link is never opened (it may point into raw/private/): a changed one
+    // is refused as it is.
+    if (isLink(root, path)) {
+      violations.push({ path, why: 'a link: not read', fix: fix(path) });
+      continue;
+    }
     if (!isPage(path)) continue;
     const before = git('show', `HEAD:${path}`);
     const was = before.status === 0 ? generatorOf(before.stdout) : null;
-    const now = existsSync(join(root, path)) ? generatorOf(readFileSync(join(root, path), 'utf8')) : null;
+    const now = isFile(root, path) ? generatorOf(readFileSync(join(root, path), 'utf8')) : null;
     const foreign = [was, now].find((g) => g !== null && g !== INGEST_GENERATOR);
     if (foreign) violations.push({ path, why: `generator: ${foreign}`, fix: fix(path) });
   }
