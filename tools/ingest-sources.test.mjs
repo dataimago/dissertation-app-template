@@ -516,6 +516,19 @@ test('review round 3: the border\'s commands are the author\'s to run, and the s
   assert.doesNotMatch(skill, /before the author's explicit yes/);
 });
 
+test('a citation built from DESCRIPTION or inst/CITATION copies only fields the file has, and its year is never today\'s', () => {
+  const agents = read('AGENTS.md');
+  const at = agents.indexOf('- **"Add my references to the thesis"**');
+  const request = agents.slice(at, agents.indexOf('\n- **', at + 1)).replace(/\s+/g, ' ');
+  for (const field of ['`Title`', '`Author`', '`Version`', '`Date`', '`URL`']) assert.ok(request.includes(field), `the request does not name the ${field} field`);
+  assert.match(request, /leave out any field the file does not have/);
+  assert.match(request, /never take the year from today's date/);
+  assert.match(request, /no year, the entry has none/);
+  // the message for a folder with no DESCRIPTION fits both a linked package and a new one
+  assert.ok(!copy('ingest-not-an-r-package.txt').includes('linked package'), 'the message calls every package a linked package');
+  assert.match(copy('ingest-not-an-r-package.txt'), /Your R package's folder/);
+});
+
 test('review round 3: one rule for which accepted rows are bibliography entries, in the skill and in AGENTS.md', () => {
   const RULE = 'Only an `accepted` row whose `Proposal` is a citation key is a bibliography entry; a row whose `Proposal` is a `wiki/` path is a page and is left out of "Add my references to the thesis".';
   for (const path of ['.claude/skills/ingest/SKILL.md', 'AGENTS.md']) {

@@ -1,1 +1,1 @@
-Your linked package's folder has no DESCRIPTION file, so /ingest does not read it as an R package.
+Your R package's folder has no DESCRIPTION file, so /ingest does not read it as an R package.
