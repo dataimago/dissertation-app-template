@@ -30,7 +30,7 @@ again whenever you add material.
 
 | Directory | What it holds |
 |---|---|
-| `inbox/` | The drop zone. `/ingest` empties it, and `npm run ingest:check` is red while anything in it is unsorted. |
+| `inbox/` | The drop zone. `/ingest` sorts what is in it; a file it cannot place waits there with its question to you, and `npm run ingest:check` is red while anything in it is unsorted. Build leftovers and a file too large for git may stay. |
 | `manuscript/` | Your finished dissertation, if you imported one: the PDF and/or sources (`.tex`, `.Rnw`, `.docx`), `.bib`, class files. `LOCKED.md` marks it as authoritative **version 1.0**; `/import-manuscript` derives the editable `.qmd` chapters from it. Once `/ingest` has listed its files (`inventory/version-1.0-files.txt`), nothing is added to it: what you bring later goes to `drafts/`, `research/` or `thesis-formatting/`. |
 | `drafts/` | Your own writing that is not a finished dissertation: a prospectus, chapter drafts, outlines, notes (`.md`, `.txt`, `.docx`, `.tex`, `.qmd`), and anything you write after version 1.0. Read-only like the rest of `raw/`: the chapters you work on are in your thesis book, and when you ask, your AI assistant proposes a chapter made from a draft and creates it after your yes. |
 | `code/` | Analysis code that is not an R package: R, Python and Julia scripts, Stata do-files (`.do`, `.ado`), SAS programs (`.sas`), SPSS syntax (`.sps`), a Makefile. A real R package is linked as a submodule or referenced from the spec instead. |

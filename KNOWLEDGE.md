@@ -9,7 +9,7 @@ repeat them.
 
 ```
 raw/          your sources — the AI reads, never edits
-  inbox/        drop what you brought here; /ingest sorts it and empties it
+  inbox/        drop what you brought here; /ingest sorts it, and what it cannot place waits here for your answer
   manuscript/   your finished dissertation, if you imported one (LOCKED.md = v1.0)
   drafts/       your own writing that is not a finished dissertation: prospectus, chapter drafts, notes
   code/         analysis code you brought that is not an R package (R, Python, Stata, SAS, SPSS …)

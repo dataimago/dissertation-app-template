@@ -113,7 +113,7 @@ test('once version 1.0 is recorded, nothing is placed in raw/manuscript/ by its 
   const closed = { locked: true, recorded: true };
   for (const rule of BY_NAME) {
     for (const name of [...(rule.extensions ?? []).map((e) => 'x' + e), ...(rule.names ?? [])]) {
-      assert.notEqual(placeFor(name, closed).to, 'raw/manuscript/', name);
+      assert.notEqual(placeFor(name, closed, () => true).to, 'raw/manuscript/', name);
     }
   }
 });
@@ -437,7 +437,7 @@ test('before version 1.0 is recorded the locked folder may still be filled', () 
 });
 
 test('byproducts and a file recorded as too large may stay in the inbox', () => {
-  const root = lockedRepo(prefixed('raw/inbox/', { 'thesis.aux': '', '.DS_Store': '', 'sub/thesis.log': '', 'scans.zip': 'invented' }));
+  const root = lockedRepo(prefixed('raw/inbox/', { 'thesis.aux': '', '.DS_Store': '', 'sub/thesis.toc': '', 'scans.zip': 'invented' }));
   try {
     assert.equal(check(root).status, 1, 'the large file is not recorded yet');
     listInManifest(root, []);
@@ -555,5 +555,73 @@ test('a lock with no dissertation behind it is not a loop: both skills send the 
     for (const needle of ['The lock alone is not enough', `\`${NOT_ARRIVED}\``, 'referenced repository', 'in `raw/inbox/`']) {
       assert.ok(text.includes(needle), `${name}, on when /import-manuscript follows, does not say: ${needle}`);
     }
+  }
+});
+
+// ── wi-20261129-ingest-manuals-and-import-stop ─────────────────────────────
+
+test('a .log or .out is a byproduct only beside a .tex, .Rnw or .qmd of the same stem: a Stata log alone is unsorted', () => {
+  // by its name alone a .log decides nothing
+  for (const name of ['analysis.log', 'thesis.log', 'thesis.out']) assert.equal(placeFor(name, {}), null, name);
+  const root = lockedRepo(prefixed('raw/inbox/', { 'analysis.do': INBOX['analysis.do'], 'analysis.log': 'invented Stata log\n', 'model.out': 'invented SAS output\n' }));
+  try {
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.match(out, /raw\/inbox\/analysis\.log\s+→ its name does not say/);
+    assert.match(out, /raw\/inbox\/model\.out\s+→ its name does not say/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+  // beside its source, in the inbox: a byproduct, whichever of the three the source is
+  for (const source of ['thesis.tex', 'thesis.Rnw', 'thesis.qmd']) {
+    const r = repo(prefixed('raw/inbox/', { [`sub/${source}`]: 'invented\n', 'sub/thesis.log': '', 'sub/thesis.out': '', 'other/thesis.log': '' }));
+    try {
+      const { out } = check(r);
+      assert.match(out, new RegExp(`raw/inbox/sub/${source.replace('.', '\\.')}`), source);
+      assert.doesNotMatch(out, /raw\/inbox\/sub\/thesis\.(log|out)/, source);
+      // a log in another folder with no source beside it is not this one's
+      assert.match(out, /raw\/inbox\/other\/thesis\.log/, source);
+    } finally { rmSync(r, { recursive: true, force: true }); }
+  }
+});
+
+test('once /ingest has moved the source out of the inbox, the .log it left beside it is still a byproduct', () => {
+  const root = repo(prefixed('raw/inbox/', { 'thesis.tex': '% invented\n', 'thesis.log': '', 'thesis.aux': '' }));
+  try {
+    mkdirSync(join(root, 'raw', 'drafts'), { recursive: true });
+    renameSync(join(root, 'raw', 'inbox', 'thesis.tex'), join(root, 'raw', 'drafts', 'thesis.tex'));
+    listInManifest(root, [['thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
+    const { status, out } = check(root);
+    assert.equal(status, 0, out);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a manifest row "no: byproduct" excuses nothing: only a byproduct by the rule, or a file too large, stays in the inbox', () => {
+  const root = lockedRepo(prefixed('raw/inbox/', { 'chapter.docx': 'invented\n', 'stata.log': 'invented\n' }));
+  try {
+    const p = join(root, 'raw', 'MANIFEST.md');
+    writeFileSync(p, readFileSync(p, 'utf8') + '| chapter.docx | byproduct | raw/inbox/chapter.docx | no: byproduct | build output |\n| stata.log | byproduct | raw/inbox/stata.log | no: byproduct | build output |\n');
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.ok(out.includes('raw/inbox/chapter.docx'), out);
+    assert.ok(out.includes('raw/inbox/stata.log'), out);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+  // and the skill says the same: a manifest row lets only a file too large stay
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  assert.ok(skill.includes('`.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd'), 'the byproduct row does not say when a .log is one');
+  assert.ok(read('raw/INBOX.md').replace(/\s+/g, ' ').includes('a `.log` beside the `.tex` it came from'), 'INBOX.md does not say when a .log may stay');
+});
+
+test("the layout lines and CI's warning say what the check does: the inbox is not always emptied, and every red case is named", () => {
+  const layout = read('KNOWLEDGE.md').split('\n').find((l) => l.trim().startsWith('inbox/'));
+  assert.ok(layout, 'KNOWLEDGE.md has no inbox/ layout line');
+  assert.doesNotMatch(layout, /empties it/);
+  assert.match(layout, /waits here/);
+  const row = read('raw/README.md').split('\n').find((l) => l.startsWith('| `inbox/` |'));
+  assert.doesNotMatch(row, /empties it/);
+  assert.match(row, /waits there/);
+  const ci = read('.github/workflows/ci.yml');
+  const warning = ci.split('\n').find((l) => l.includes('::warning'));
+  assert.ok(warning, 'ci.yml has no warning');
+  for (const needle of ['not in your knowledge base', 'unsorted in raw/inbox/', 'raw/manuscript/', 'version 1.0', 'wiki/', 'could not be checked']) {
+    assert.ok(warning.includes(needle), `CI's warning does not name: ${needle}`);
   }
 });

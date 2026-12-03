@@ -16,15 +16,29 @@
 /** The list of the files of version 1.0, relative to raw/. /ingest writes it. */
 export const VERSION_ONE_RECORD = 'inventory/version-1.0-files.txt';
 
+/** The sources a LaTeX, knitr or Quarto build leaves a `.log` or `.out` beside. */
+export const BUILD_SOURCES = ['.tex', '.Rnw', '.qmd'];
+
 export const BY_NAME = [
   {
     class: 'byproduct',
     rows: ['byproduct'],
     to: null,
     what: 'build output; left out',
-    extensions: ['.aux', '.log', '.bbl', '.blg', '.out', '.toc', '.synctex.gz'],
+    extensions: ['.aux', '.bbl', '.blg', '.toc', '.synctex.gz'],
     names: ['.DS_Store', '.Rhistory'],
     folders: ['_site', '.quarto', '__pycache__'],
+  },
+  {
+    // A .log or .out is build output only beside the source it was built
+    // from: a Stata or SAS log, or a program's .out, is the author's material.
+    // The name alone cannot say which, so this rule needs `hasSource`.
+    class: 'byproduct',
+    rows: ['byproduct'],
+    to: null,
+    what: 'build output beside its source; left out',
+    extensions: ['.log', '.out'],
+    besideSource: true,
   },
   {
     class: 'code',
@@ -88,9 +102,11 @@ export const BY_NAME = [
  * dissertation is being brought in, a rule with a `toBeforeRecord` answers with
  * that folder as `to` and the rule's usual folder as `otherwise`: the first if
  * the dissertation uses the file, the second if it does not. Extensions match whatever their case, except that
- * a rule's own spelling wins first (`.R` and `.r` are both R).
+ * a rule's own spelling wins first (`.R` and `.r` are both R). `hasSource`
+ * says whether a `.log` or `.out` has its source beside it (sourceBeside
+ * below); without it, the name of a `.log` or `.out` decides nothing.
  */
-export function placeFor(rel, state = {}) {
+export function placeFor(rel, state = {}, hasSource = () => false) {
   const parts = String(rel).split('/');
   const name = parts[parts.length - 1];
   const lower = name.toLowerCase();
@@ -101,6 +117,7 @@ export function placeFor(rel, state = {}) {
       (rule.names ?? []).includes(name) ||
       (rule.extensions ?? []).some((e) => lower.endsWith(e.toLowerCase()) && lower.length > e.length);
     if (!hit) continue;
+    if (rule.besideSource && !hasSource(rel)) continue;
     if (beforeRecord && rule.toBeforeRecord) {
       return { class: rule.classBeforeRecord, to: rule.toBeforeRecord, what: rule.what, otherwise: rule.to, otherwiseClass: rule.class };
     }
@@ -116,7 +133,21 @@ export function placeFor(rel, state = {}) {
  * out, the check does not count them, and a folder holding nothing else holds
  * no dissertation. This is the one place that says so.
  */
-export function isVersionOneFile(f) {
+export function isVersionOneFile(f, hasSource = () => false) {
   const parts = String(f).split('/');
-  return f !== 'LOCKED.md' && parts[parts.length - 1] !== '.gitkeep' && placeFor(f)?.class !== 'byproduct';
+  return f !== 'LOCKED.md' && parts[parts.length - 1] !== '.gitkeep' && placeFor(f, {}, hasSource)?.class !== 'byproduct';
+}
+
+/** A path without its last extension, the extension compared in lower case. */
+const stemOf = (rel) => String(rel).replace(/\.[^./]+$/, '');
+
+/**
+ * For a list of paths, the `hasSource` test placeFor takes: does a file of the
+ * same stem ending .tex, .Rnw or .qmd (any case) sit in the same folder?
+ */
+export function sourceBeside(paths) {
+  const sources = new Set(
+    [...paths].filter((p) => BUILD_SOURCES.some((e) => p.toLowerCase().endsWith(e.toLowerCase()))).map((p) => stemOf(p)),
+  );
+  return (rel) => sources.has(stemOf(rel));
 }

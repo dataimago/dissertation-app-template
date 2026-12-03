@@ -29,8 +29,11 @@ Nothing in `raw/inbox/` is read by anything until you run `/ingest`. When
 If `/ingest` could not tell what a file is, it leaves the file here and asks
 you about it in its report. `npm run ingest:check` lists every file still in
 the inbox and stays red until each has a place, so nothing waits here
-unnoticed. Two things may stay: build leftovers (`.aux`, `.log`, `.DS_Store`
-…) and a file too large for git, which `raw/MANIFEST.md` records as such.
+unnoticed. Two things may stay: build leftovers (`.aux`, `.DS_Store`, a `.log`
+beside the `.tex` it came from …) and a file too large for git, which
+`raw/MANIFEST.md` records as such. A `.log` with no `.tex`, `.Rnw` or `.qmd`
+of the same name beside it (a Stata or SAS log) is your material, and
+`/ingest` gives it a place or asks you.
 
 **No repository yet?** The same instructions work as a stand-alone prompt in
 any capable AI session over the folder on your own machine:
