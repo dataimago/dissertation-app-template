@@ -23,6 +23,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spec } from './book-home.fixtures.mjs';
 import { GENERATED, INGEST_GENERATOR, PROPOSALS, generatorOf, sourcesOf } from './ingest-border.mjs';
+import { PRISTINE } from './ingest.fixtures.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(join(REPO, rel), 'utf8');
@@ -77,16 +78,19 @@ const SPECS = {
 };
 
 const TOOLS = ['tools/ingest-sources.mjs', 'tools/ingest-border.mjs', 'tools/book-home.mjs', 'tools/ingest-check.mjs', 'tools/ingest-classes.mjs'];
-const TEMPLATE = ['raw/.ingestignore', 'raw/README.md', 'raw/INBOX.md', 'raw/PRIVATE.md', 'raw/MANIFEST.md', 'raw/inbox/.dataimago-keep'];
-
-/** A throwaway repository with the tools, the copy, a spec and `files`. */
+/**
+ * A throwaway repository with the tools, the copy, a spec, the pristine raw/
+ * files (tools/ingest.fixtures.mjs, never this repository's own, which /ingest
+ * and the author change) and `files`.
+ */
 function repo(specText, files = {}) {
   const root = mkdtempSync(join(tmpdir(), 'ingest-sources-'));
-  for (const f of [...TOOLS, ...TEMPLATE, ...readdirSync(join(REPO, 'src', 'copy')).map((n) => `src/copy/${n}`)]) {
+  for (const f of [...TOOLS, ...readdirSync(join(REPO, 'src', 'copy')).map((n) => `src/copy/${n}`)]) {
     mkdirSync(dirname(join(root, f)), { recursive: true });
     cpSync(join(REPO, f), join(root, f));
   }
   if (specText !== null) writeFileSync(join(root, 'dataimago-spec.yaml'), specText);
+  put(root, PRISTINE);
   put(root, files);
   return root;
 }
@@ -599,4 +603,104 @@ test('the manuals agree: KNOWLEDGE.md and AGENTS.md place the generator\'s folde
     assert.ok(read('REUSE.toml').includes(`"${f}"`), `REUSE.toml does not list ${f}`);
   }
   assert.ok(JSON.parse(read('package.json')).scripts.test.includes('tools/ingest-sources.test.mjs'));
+});
+
+// ── wi-20261129-ingest-manuals-and-import-stop ──────────────────────────────
+
+test('step 0: a none line explains an empty list, and the referenced repository is the one exception', () => {
+  const skill = read('.claude/skills/ingest/SKILL.md');
+  const step0 = skill.slice(skill.indexOf('## 0. Orient'), skill.indexOf('## 1. Classify')).replace(/\s+/g, ' ');
+  assert.doesNotMatch(step0, /A `none` line says why there is nothing to read/);
+  assert.ok(step0.includes('A `none` line says why that list is empty'), 'step 0 does not say what a none line explains');
+  assert.ok(step0.includes('One `none` line is the exception'), 'step 0 does not name the exception');
+  assert.ok(step0.includes('`home: referenced`'), 'step 0 does not name the referenced layout by the book-home line');
+  assert.ok(step0.includes('still read in place'), 'step 0 does not say the referenced repository is still read');
+  // and the line printed for it says the same
+  assert.match(copy('ingest-referenced-no-package.txt'), /still reads in place/);
+});
+
+test('inside a work tree, a git failure turns the check red and says the border could not be checked', () => {
+  withRoot(committed(SPECS.linked, BEFORE), (root) => {
+    writeFileSync(join(root, '.git', 'index'), 'not an index\n');
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.ok(out.includes(copy('ingest-border-not-checked.txt')), out);
+    assert.doesNotMatch(out, /not a git repository/);
+  });
+  // git missing altogether in a repository: not green either
+  withRoot(committed(SPECS.linked, BEFORE), (root) => {
+    const r = spawnSync(process.execPath, ['tools/ingest-check.mjs'], { cwd: root, encoding: 'utf8', env: { ...process.env, PATH: '' } });
+    assert.equal(r.status, 1, r.stdout);
+    assert.ok(r.stdout.includes(copy('ingest-border-not-checked.txt')), r.stdout);
+  });
+  // outside a repository it stays green, with git or without
+  withRoot(repo(SPECS.linked, BEFORE), (root) => {
+    for (const env of [process.env, { ...process.env, PATH: '' }]) {
+      const r = spawnSync(process.execPath, ['tools/ingest-check.mjs'], { cwd: root, encoding: 'utf8', env });
+      assert.equal(r.status, 0, r.stdout);
+      assert.ok(r.stdout.includes(copy('ingest-border-not-a-repository.txt')), r.stdout);
+      assert.doesNotMatch(r.stdout, /could not be checked/);
+    }
+  });
+});
+
+test('an existing wiki/generated/ with no pages has a line of its own, not "there is no folder"', () => {
+  for (const files of [{}, inPackage(PACKAGE)]) {
+    withRoot(repo(SPECS.linked, files), (root) => {
+      mkdirSync(join(root, GENERATED, 'janepkg'), { recursive: true });
+      assert.equal(lines(sources(root).out).at(-1), `generated: none: ${copy('ingest-generated-empty.txt')}`);
+    });
+  }
+  assert.match(copy('ingest-generated-empty.txt'), /holds no pages/);
+  assert.doesNotMatch(copy('ingest-generated-empty.txt'), /There is no wiki\/generated\/ folder/);
+});
+
+test('a package linked outside packages/r-packages/<name> is not read, and the line says why without repeating its path', () => {
+  for (const path of ['raw/private', 'vendor/janepkg', '../outside']) {
+    const linkedAt = spec(['case: extension', 'rPackage:', '  name: janepkg', `  submodulePath: ${path}`, 'referencedRepo: null', 'quartoHome:', '  repo: app', '  path: thesis']);
+    withRoot(repo(linkedAt, inPackage(PACKAGE)), (root) => {
+      const first = lines(sources(root).out)[0];
+      assert.equal(first, `package: none: ${copy('ingest-package-not-at-built-path.txt')}`);
+      assert.ok(!first.includes(path), first);
+    });
+  }
+  assert.match(copy('ingest-package-not-at-built-path.txt'), /packages\/r-packages\/<name>/);
+  assert.doesNotMatch(copy('ingest-package-not-at-built-path.txt'), /No R package is linked/);
+  // a spec with no package keeps its own line
+  withRoot(repo(SPECS.none), (root) => assert.equal(lines(sources(root).out)[0], `package: none: ${copy('ingest-no-package.txt')}`));
+});
+
+test("README's references section names the entries accepted from the R package, as AGENTS.md's request reads them", () => {
+  const readme = read('README.md');
+  const at = readme.indexOf('## Your references');
+  const section = readme.slice(at, readme.indexOf('\n## ', at + 1)).replace(/\s+/g, ' ');
+  assert.ok(section.includes(PROPOSALS), '"Your references" does not name the proposals record');
+  assert.match(section, /accepted/);
+  assert.match(section, /R package/);
+});
+
+test("the skill's older steps leave no choice open: glossary, overview sources, work items, an R package brought in", () => {
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  const step4 = skill.slice(skill.indexOf('## 4. Synthesis'), skill.indexOf('## 5.'));
+  assert.doesNotMatch(step4, /key terms/, 'step 4 still seeds the glossary from a spec field that does not exist');
+  assert.ok(step4.includes('the terms the sources pages define'), 'step 4 does not say where the glossary comes from');
+  assert.ok(step4.includes('`sources:` names `dataimago-spec.yaml`'), "step 4 does not say how overview.md cites the spec");
+  assert.ok(step4.includes('never an empty list'), 'step 4 allows an empty sources list');
+  // KNOWLEDGE.md's page contract allows the same
+  const knowledge = read('KNOWLEDGE.md').replace(/\s+/g, ' ');
+  assert.match(knowledge, /sources: \[raw\/research\/rubin-1976\.pdf\] # [^\n]*`?dataimago-spec\.yaml`?/);
+  assert.ok(knowledge.includes('never an empty list'), 'KNOWLEDGE.md does not forbid an empty sources list');
+  const rule = knowledge.slice(knowledge.indexOf('**Evidence or silence.**'), knowledge.indexOf('- Never open'));
+  assert.ok(rule.includes('dataimago-spec.yaml'), 'the evidence rule does not admit the interview answers in the spec');
+  // a work item has a whole form
+  const step6 = skill.slice(skill.indexOf('## 6.'), skill.indexOf('## 7.'));
+  for (const needle of ['apiVersion: dataimago.ai/v1alpha1', 'kind: WorkItem', 'id: wi-<YYYYMMDD>-<slug>', 'createdBy: ai', 'createdAt: <date>', 'type: task', 'discoveredFrom: ingest', 'status: open']) {
+    assert.ok(step6.includes(needle), `step 6's work item does not give ${needle}`);
+  }
+  // a real R package brought in: where it is noted
+  const table = read('.claude/skills/ingest/SKILL.md').split('\n').find((l) => l.startsWith('| `code` |'));
+  assert.doesNotMatch(table, /leave in place and note it —/);
+  for (const needle of ['raw/MANIFEST.md', 'no: waiting for your answer', 'corpus-inventory.yaml']) {
+    assert.ok(skill.includes(needle) && skill.slice(skill.indexOf('A real R package')).includes(needle), `step 1 does not say where an R package is noted: ${needle}`);
+  }
 });

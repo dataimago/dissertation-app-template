@@ -8,16 +8,22 @@ description: The first act after cloning, and any time raw/ changes — classify
 One skill, three doors. Whether the author arrived with interview answers and
 a few uploads, a folder of everything, or an R package, this is how `raw/`
 becomes `wiki/`. Read `KNOWLEDGE.md` first; it is the contract this skill
-executes. Read `dataimago-spec.yaml` second: `source.case`,
-`source.rPackage`, `source.referencedRepo` and
-`vertical.dissertation.thesis.manuscript.status` decide what the steps below
-do. The re-run mode is **not** a spec field: it is the rule in
+executes. Run `node tools/book-home.mjs` second: its `home:` line, never the
+spec's `source` fields, says the layout, and `home: referenced` means the
+author's whole dissertation is a repository of its own, read in place.
+Whether a finished dissertation was imported is said by the lock,
+`raw/manuscript/LOCKED.md`, not by a spec field. Then read
+`dataimago-spec.yaml`, for the author's interview answers (step 4, step 5)
+and the referenced repository's address (`source.referencedRepo`). The re-run mode is **not** a spec field: it is the rule in
 `KNOWLEDGE.md` (merge by default; `/ingest --bootstrap` to overwrite seeded
 pages). An R-package repo whose spec carries `vertical.rpkg.knowledge.wikiMode`
 is honoured; a dissertation spec never gains that field.
 
 Never modify a file's contents under `raw/`. Never open `raw/private/`. Never
-read a data file beyond its header row. Never fabricate.
+read a data file beyond its header row. Never fabricate. Every `<date>` this
+skill writes is the day of the run as `YYYY-MM-DD` (`2026-12-03`), in a
+record, a manifest or a status alike; a work item's id and file name (step 6)
+carry it without dashes.
 
 **Stand-alone use (no repository yet).** This file also works as a prompt in
 any capable AI session over a folder on the author's machine. Then **classify
@@ -34,7 +40,8 @@ into `raw/inbox/` together, and `/ingest` runs in full, reusing them (step 0).
 
 ## 0. Orient (2 min)
 
-- `wiki/index.md` exists? Read it and the last 5 `log.md` entries; this is a
+- `wiki/index.md` exists? Read it and the newest 5 `log.md` entries (the first
+  five: `wiki/log.md` is newest first: each entry is added at the top, and no entry is ever changed or removed); this is a
   re-run. Merge by default: never overwrite a page marked `curated: true`,
   never a page with no `generator:` line. Invoked as `/ingest --bootstrap`,
   overwrite seeded pages (those whose `generator:` is
@@ -50,11 +57,17 @@ into `raw/inbox/` together, and `/ingest` runs in full, reusing them (step 0).
   `wiki/generated/`. Each `not yours to edit:` line is a page whose
   `generator:` is another's: never edit it, even with `--bootstrap`. Only a
   page whose `generator:` is exactly `dissertation-app-template/ingest` is
-  yours to re-seed. A `none` line says why there is nothing to read; put it
-  in the report as it is printed.
-- `raw/inbox/` has anything besides its `.dataimago-keep` placeholder? Then the author dropped a
-  folder — step 1 applies in full. Otherwise step 1 only re-checks.
-  `npm run ingest:check` lists each file in the inbox with the place its name
+  yours to re-seed. A `none` line says why that list is empty (no files under
+  `package:`, no pages under `generated:`); put it in the report as it is
+  printed. One `none` line is the exception: where `node tools/book-home.mjs`
+  prints `home: referenced`, the `package: none` line says only that no R
+  package is linked, and the author's referenced repository is still read in
+  place (the last bullet of this step).
+- `npm run ingest:check` lists files unsorted in `raw/inbox/`? Then step 1 applies in full
+  to them: the author dropped something to sort. Otherwise step 1 only
+  re-checks, whatever else the inbox holds (a build byproduct, or a file too
+  large for git that the manifest records, stays there and is not new
+  material). The check lists each unsorted file with the place its name
   alone would give it (the rules in `tools/ingest-classes.mjs`, the by-name half
   of step 1's table): a starting point, checked file by file in step 1.
 - A finished dissertation? Note which of three states `raw/manuscript/` is in;
@@ -73,8 +86,9 @@ into `raw/inbox/` together, and `/ingest` runs in full, reusing them (step 0).
   is gone, and keep every gap the author has since answered as answered,
   citing their answer. Then move the three files, unedited, to
   `raw/inventory/stand-alone/` as the record of that run.
-- `source.referencedRepo` set (the author's whole dissertation is already a
-  repository)? Read it in place — clone it read-only beside this repo if it is
+- `node tools/book-home.mjs` prints `home: referenced` (the author's whole
+  dissertation is already a repository, at the address in
+  `source.referencedRepo`)? Read it in place — clone it read-only beside this repo if it is
   not already there — and treat its tree as the inbox; nothing is copied in.
 
 ## 1. Classify (the archive rule: classify everything, store what is safe)
@@ -88,7 +102,7 @@ then a light look at text files and **only the header row** of tabular ones:
 |---|---|---|
 | `manuscript` | **only while a finished dissertation is being brought in** (step 0), **and only the dissertation's own files**: its sources (`.tex`, `.Rnw`, `.qmd`, `.docx`), a PDF whose name or first page says dissertation/thesis, and what the sources use: `.bib`, `.cls`, `.sty`, figures they reference. A file with one of these extensions that the dissertation does not use goes by the rows below | `raw/manuscript/` |
 | `drafts` | the author's own writing that is not a finished dissertation being brought in: a prospectus, chapter drafts, outlines, notes in `.md` or `.txt`; and `.tex`, `.Rnw`, `.qmd`, `.docx` by the author when there is no lock or version 1.0 is already recorded | `raw/drafts/` |
-| `code` | `.R`, `.Rmd` scripts, `DESCRIPTION`/`NAMESPACE` (a package), `.py`, `.jl`, Stata `.do` and `.ado`, SAS `.sas`, SPSS syntax `.sps`, `Makefile`, `renv.lock` | `raw/code/` (a real R package: leave in place and note it — the spec's `source.rPackage` or `referencedRepo` is the pointer) |
+| `code` | `.R`, `.Rmd` scripts, `DESCRIPTION`/`NAMESPACE` (a package), `.py`, `.jl`, Stata `.do` and `.ado`, SAS `.sas`, SPSS syntax `.sps`, `Makefile`, `renv.lock` | `raw/code/` (a real R package is not filed here: see the rules below the table) |
 | `research` | papers, articles, other people's PDFs; the author's reference list, a `.bib` (a reference-manager export, or any `.bib` that is not part of a finished dissertation being brought in) | `raw/research/` |
 | `advisor` | writings by names matching `vertical.dissertation.advisors` | `raw/advisor/` |
 | `style` | exemplar dissertations/papers the author named as models | `raw/style/` |
@@ -96,8 +110,22 @@ then a light look at text files and **only the header row** of tabular ones:
 | `thesis-formatting` | institutional formatting guidelines, sample front matter; a class or style file (`.cls`, `.sty`) that is not part of a finished dissertation being brought in | `raw/thesis-formatting/` |
 | `data` | `.csv`, `.tsv`, `.xlsx`, `.rds`, `.rda`, `.parquet`, `.sav`, `.dta`, `.sas7bdat`, `.json` data dumps | `raw/data/` — listed and characterised (rows unknown, columns from the header), never opened further |
 | `private` | any file whose **name or header row** suggests personal identifiers — name, address, email, phone, SSN, student id, DOB, IP — and anything the author flags | `raw/private/` (gitignored) |
-| `byproduct` | `.aux`, `.log`, `.bbl`, `.blg`, `.out`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store` | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there) |
+| `byproduct` | `.aux`, `.bbl`, `.blg`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store`; `.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd (in `raw/inbox/`, also once you have moved that file out of the same inbox folder, as its manifest row's Item cell records): a Stata or SAS log, or a program's `.out`, with no such file is not a byproduct: it is the author's output, filed `code` to `raw/code/`, beside it, when a script of the same stem (ending .do, .sas, .sps, .R, .py or .jl: the `code` row) came with it; with no such script, it is `unknown` and you ask the author where it belongs | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there) |
 | `unknown` | anything else | ask the author in the report; leave in `raw/inbox/`, where `npm run ingest:check` keeps it listed until it has a place (step 6) |
+
+A real R package (a folder holding a `DESCRIPTION`) is not copied into
+`raw/`: it is this repository's R package (`source.rPackage`, read in place as
+step 0 says) or part of the referenced repository. Where you find one:
+
+- **In the referenced repository**: leave it there, and note it in
+  `raw/inventory/corpus-inventory.yaml` (an `analysis` claim: its path, with
+  its `DESCRIPTION` as evidence) and in the report.
+- **In `raw/inbox/`**: leave it there, unsorted. Give it one `raw/MANIFEST.md`
+  row: class `code`, its location `raw/inbox/<folder>/`, kept in git `no:
+  waiting for your answer`, and as the why the question whether to link it as
+  this repository's R package or file it in `raw/code/<folder>/` as code. Ask
+  the same in the report, and note it in `raw/inventory/corpus-inventory.yaml`
+  as above. It is filed only on the author's answer.
 
 Rules: when a manuscript exists as both source (`.tex`/`.Rnw`) and rendered
 (`.tex` beside `.Rnw`, or PDF), keep both and mark the source primary. Data
@@ -142,26 +170,33 @@ dissertation and nothing else. By the state step 0 found:
   the dissertation, write `raw/inventory/version-1.0-files.txt`: a first
   line `# The files of version 1.0, recorded by /ingest on <date>`, then one
   line per file under `raw/manuscript/`, as its path relative to that folder,
-  sorted, leaving out `LOCKED.md`, `.gitkeep` and build byproducts (the
-  `byproduct` row: they are not part of version 1.0, and the check does not
-  count them). Write it too, with no file
-  lines, when `LOCKED.md` says the dissertation stays in a referenced
-  repository. Whether the folder holds a file of the dissertation is the
+  sorted, leaving out `LOCKED.md`, `.gitkeep`, build byproducts and every `.log` or `.out` (the
+  `byproduct` row, and a log with no source beside it: none is part of
+  version 1.0, and the check does not count them). Write it too, with no file
+  lines, when `node tools/book-home.mjs` prints `home: referenced` (the
+  dissertation stays in the referenced repository). Whether the folder holds a file of the dissertation is the
   check's to say, by the same rule that leaves files out of the record
-  (`LOCKED.md`, the `.gitkeep` every repository starts with and build
-  byproducts are not one): if `npm run ingest:check` prints `no file of a
-  dissertation is in it yet` and nothing is referenced,
-  version 1.0 has not arrived: write no record. Say so in the report and in
+  (`LOCKED.md`, the `.gitkeep` every repository starts with, build
+  byproducts and every `.log` or `.out` are not one): if `npm run ingest:check` prints `no file of a
+  dissertation is in it yet` and `node tools/book-home.mjs` does not print
+  `home: referenced`, version 1.0 has not arrived: write no record. Say so in the report and in
   the hand-off (step 7): the author puts the dissertation's files in
   `raw/inbox/` and runs `/ingest` again, which files them here and writes the
   record. Until then `/import-manuscript` is not the next step: it has nothing
   to derive chapters from. One case is different: the
   folder already holds files of the dissertation, the record is missing, and `raw/MANIFEST.md`
-  shows an earlier ingest (its `Status:` is not `no ingest yet`). That
-  repository was set up before this record existed. Write the record first,
-  from what the folder holds now, in the same form and leaving out the same
-  files (`LOCKED.md`, `.gitkeep`, build byproducts), and sort the inbox as
-  **recorded**.
+  shows an earlier ingest (its Status line is no longer the template's
+  `Status: no ingest yet.`). That
+  repository was set up before this record existed. Show the author the list
+  you would write, from what the folder holds now, in the same form and
+  leaving out the same files (`LOCKED.md`, `.gitkeep`, build byproducts, every
+  `.log` or `.out`), and
+  write it only after their yes: what is in the folder now may hold a file
+  that was never part of version 1.0. If they say a file in it is not, leave
+  its line out; the check then reports that file as added after version 1.0,
+  and it is moved as below, after a yes. Until they answer, write no record,
+  say so in the report, and file nothing in `raw/manuscript/`. Either way
+  sort the inbox as **recorded**: nothing new goes to `raw/manuscript/`.
 - **Recorded.** Nothing is added to `raw/manuscript/`, by you or by a
   classification. What arrives now is filed by the table's other rows: a `.bib`
   to `raw/research/`, the author's `.tex`, `.Rnw`, `.qmd`, `.docx` and a later
@@ -173,7 +208,7 @@ dissertation and nothing else. By the state step 0 found:
   relative to `raw/manuscript/`. Change no other line of the record.
 
 `npm run ingest:check` compares the folder with the record (`LOCKED.md`,
-`.gitkeep` and build byproducts aside). Either difference is the author's to
+`.gitkeep`, build byproducts and every `.log` or `.out` aside). Either difference is the author's to
 settle: you change nothing in `raw/manuscript/`, and nothing in the record,
 until they have answered.
 
@@ -209,7 +244,9 @@ stays red and the report says why.
 
 Then write **`raw/MANIFEST.md`**: the table from its template, one row per
 item as the author brought it — class, new location, kept in git (yes / no:
-private / no: byproduct / no: too large), why. A file left in the inbox for
+private / no: byproduct / no: too large / no: git ignores .log files), why. The Item cell of a file from the inbox is its path there, `raw/inbox/<its path>`, alone in its
+cell: that is how the check knows a `.log` or `.out` left in the inbox had its
+source beside it before you moved the source. A file left in the inbox for
 the author's answer gets a row too: class `unknown`, its location
 `raw/inbox/<its path>`, kept in git `no: waiting for your answer`, and the
 question as the why; that row does not make the check pass. Write the new location as the
@@ -217,9 +254,38 @@ path from the repository root, alone in its cell (`raw/research/refs.bib`):
 `npm run ingest:check` counts a file as listed only when a cell is exactly its
 path. A folder the author brought as one item may have one row, its path ending
 in a slash (`raw/code/project/`), which lists every file under it; a category
-itself (`raw/code/`) lists nothing. Set `Status:` and `Last ingest:`
-at the top. If anything went to `raw/private/`, append each path to
-`.dataimago/content.yaml` → `spec.containment[]` (create the block if absent).
+itself (`raw/code/`) lists nothing. "Kept in git?" says where the file will be,
+not what is committed: a file moved into a category that git tracks and not yet committed is
+`yes`, because committing it is the author's (say so in the report). A file moved to `raw/private/` is `no: private`, and the report never asks the author to commit it. A `.log` filed in a category
+(an author's Stata or SAS log) is `no: git ignores .log files`: git ignores
+every `.log`, so a build log never enters history by accident. If the author
+wants theirs in the repository, the report gives them the command to add it
+themselves, `git add -f -- "raw/<category>/<file>.log"` with its path filled
+in; you never run it. Keep the shipped file's form: its heading
+`# raw/ manifest`, its paragraph, the table's header row and the
+`Categories:` paragraph. Its line `Status: no ingest yet.` becomes two lines,
+`Status: ingested` and `Last ingest: <date>` (`Status: stand-alone` in a
+stand-alone run). On a re-run, rewrite
+`raw/MANIFEST.md` whole: keep every row of an earlier run, its "Now at" updated
+if the file has moved since, add a row for each new item, and drop no row of a
+file that is still somewhere under `raw/`. If anything went to `raw/private/`, list each path in
+`.dataimago/content.yaml` under `spec.containment`. The template ships no such
+file: create it in this form, and in one that exists add the paths to
+`spec.containment` (creating that list if absent) and change nothing else:
+
+```yaml
+apiVersion: dataimago.ai/v1alpha1
+kind: ContentManifest
+metadata:
+  id: <metadata.name in dataimago-spec.yaml>
+spec:
+  # Files /ingest set aside in raw/private/: listed by path so nothing opens them.
+  containment:
+    - raw/private/<file>
+```
+
+One line per file, the path from the repository root; a path already listed
+is not added twice.
 Then put one sentence at the top of the report, by what the visibility check
 found:
 
@@ -324,20 +390,35 @@ this: you never run them, before or after a yes.
 
 ## 4. Synthesis
 
-From the spec and the sources pages, seed or update: `wiki/overview.md` (the
-project in one page — for an imported dissertation, from its abstract),
-`wiki/glossary.md` (the field's terms, from the manuscript and the spec's
-key terms), and the research-domain pages `theories/`, `methods/`,
+From the sources pages and the author's interview answers in
+`dataimago-spec.yaml`, seed or update: `wiki/overview.md` (the project in one
+page — for an imported dissertation, from its abstract; its `sources:` names
+the sources pages it rests on, and for what it takes from the interview
+answers, such as the working title and the research question, its `sources:`
+names `dataimago-spec.yaml`; never an empty list: with nothing to cite, write
+no overview and open a gap), `wiki/glossary.md` (the field's terms: the terms
+the sources pages define, each with the page that defines it in `sources:`;
+the spec holds no list of terms), and the research-domain pages `theories/`, `methods/`,
 `findings/`, `arguments/` — one page per distinct idea the sources support,
 each with `sources:`. Then `wiki/index.md` (catalog, with a `Status:` line
-naming this ingest) and append to `wiki/log.md`.
+naming this ingest) and an entry in `wiki/log.md` for this run (the log is
+newest first: each entry is added at the top, and no entry is ever changed or removed).
 
 ## 5. Propose refinements to the spec (imported dissertation only)
 
-If `thesis.manuscript.status` is `locked-v1`, the hub's short door filled the
-spec's prospective fields from what the author pasted — their abstract
-(research question, background, contribution) and their chapter titles
-(`thesis.chapters`). Those are the author's words, not placeholders.
+Only if `raw/manuscript/LOCKED.md` exists. The lock decides, not the spec: a
+spec may carry `vertical.dissertation.thesis.manuscript.status: locked-v1`
+(the hub's short door writes it) or have no such field at all, and either way
+this step runs when the lock is there and is skipped when it is not. The
+fields it compares are the spec's prospective fields under
+`vertical.dissertation.thesis`: `researchQuestion`, `background`,
+`contribution`, `chapters` and `methodology.summary`. The hub's short door may
+have filled them from what the author pasted, their abstract and their
+chapter titles; those are the author's words, not placeholders. A field
+still holding the template's prompt (such as "What is the central question
+your dissertation answers?" or the stock chapter list) is unset: its proposal
+gives `(unset: the template's prompt)` in place of the author's text. A field
+the spec does not have is not added: say so in the report as a gap.
 **Propose; do not write.** Do not edit `dataimago-spec.yaml` in this pass.
 
 Compare each of those fields with the manuscript itself: a sharper research
@@ -354,13 +435,15 @@ Apply a proposal only when the author confirms it, in their own words, in this
 session or a later one ("apply refine-researchQuestion", or an edited version
 of it). Then write exactly what they confirmed to `dataimago-spec.yaml`, mark
 the proposal `applied` (or `declined`) in the inventory with the date, and
-append a `log.md` entry. A re-run never re-proposes a declined refinement
+add an entry to `wiki/log.md`. A re-run never re-proposes a declined refinement
 unless the manuscript has changed.
 
 ## 6. The report, and the gaps as work
 
-Write `wiki/analyses/ingest-report.md` **for the author, not for the machine**:
-lead with the scene — what you found in their folder in plain terms, what you
+Write `wiki/analyses/ingest-report.md` **for the author, not for the machine**.
+On a re-run, rewrite the report whole, for the state the repository is in now
+(what this run found, did and still needs); the history of runs is
+`wiki/log.md`. Lead with the scene — what you found in their folder in plain terms, what you
 could read, what you could not, what you inferred and how sure you are — then
 the counts, then the gaps, each with why it matters and how to supply it. If
 private material was set aside, say so first. For an imported dissertation,
@@ -379,11 +462,35 @@ and that asking "add my references to the thesis" copies the entries there
 (`AGENTS.md`, "When the user asks for help"); `/ingest` itself writes nothing in
 the book. If any draft is in `raw/drafts/`, say that it is kept there unchanged
 and that a chapter can be started from it on request. For each gap, file a work item
-in `.dataimago/work/wi-<date>-<slug>.yaml` (`createdBy: ai`, `discoveredFrom:
-ingest`), so the punch list lives where work lives.
+in `.dataimago/work/wi-<YYYYMMDD>-<slug>.yaml` (the date without dashes, the
+slug a few words of the gap in kebab case), so the punch list lives where work
+lives. This repository holds no work-item schema: write exactly these fields,
+the form the dissertation.ai hub uses, and no others:
 
-End with `npm run ingest:check` and paste its first line (the count) into the
-report. It can be red for three reasons, and each has its own answer:
+```yaml
+apiVersion: dataimago.ai/v1alpha1
+kind: WorkItem
+metadata:
+  id: wi-<YYYYMMDD>-<slug>
+  createdBy: ai
+  createdAt: <date>
+spec:
+  title: "<the gap, in one line>"
+  type: task
+  body: |
+    <what is missing (the gap's what), why it matters (whyItMatters), how to
+    supply it (howToSupply)>
+deps:
+  discoveredFrom: ingest
+state:
+  status: open
+```
+
+On a re-run, a gap that already has a work item gets no second one.
+
+End with `npm run ingest:check` and paste the line that begins
+`ingest-check:` (the count) into the report; `npm run` prints its own lines
+before it, which are not the count. It can be red for four reasons, and each has its own answer:
 
 - **Un-ingested files** in a category: either ingest them or list them in
   `MANIFEST.md` with a reason. Never leave it red for this.
@@ -396,6 +503,12 @@ report. It can be red for three reasons, and each has its own answer:
   for git recorded as step 1 says, may stay.
 - **`raw/manuscript/` differs from the record of version 1.0**: step 1,
   "Version 1.0 is filled once". It needs the author's yes, so report it.
+- **The border in `wiki/`**: step 3, "From the R package and the generator's
+  pages". Report each refused path with its `put back:` line; never clear it
+  yourself. If the check says the border could not be checked (git did not
+  answer inside this repository), report that with git's message: it is the
+  author's to fix, and the ingest is not complete until the check can see the
+  border.
 
 ## 7. Hand-off
 
@@ -403,10 +516,19 @@ Tell the author, in three lines: what is now in `wiki/`, what needs them (the
 gaps, any file still waiting in `raw/inbox/` for their answer, and any
 proposal from their package still `proposed`), and — if
 `raw/manuscript/LOCKED.md` exists, `raw/inventory/version-1.0-files.txt` exists
-(with the dissertation's files in it, or with none because the dissertation
-stays in a referenced repository) and no `.qmd` chapters do — that the next step is `/import-manuscript`. If the
+(with the dissertation's files in it, or with none because
+`node tools/book-home.mjs` prints `home: referenced`) and no `.qmd` chapters do — that the next step is `/import-manuscript`,
+but only when there is a book folder to import into. Run
+`node tools/book-home.mjs` first. If it prints `no book folder: …`, or does
+not run, the next step is not `/import-manuscript` (it would import nothing):
+tell the author the message after the colon, or the message in
+`src/copy/book-home-not-run.txt`. If it prints `home: package` and the folder
+on its `package folder:` line is empty here (the submodule is not checked
+out), the book is not on disk: the next step is `git submodule update --init`
+from the top of the repository, then `/import-manuscript`. If the
 lock exists and version 1.0 has not arrived (step 1: `npm run ingest:check`
-prints `no file of a dissertation is in it yet` and nothing is referenced), the
+prints `no file of a dissertation is in it yet` and `node tools/book-home.mjs`
+does not print `home: referenced`), the
 next step is theirs, never
 `/import-manuscript`: the dissertation's files go in `raw/inbox/`, then
 `/ingest` again.

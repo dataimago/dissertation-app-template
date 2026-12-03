@@ -16,11 +16,12 @@ manuscript/LOCKED.md
 # given it a place.
 private/**
 inventory/**
-**/*.log
+# Build byproducts. A .log or .out is not listed here: it is build output only
+# beside a .tex, .Rnw or .qmd of the same stem, a rule tools/ingest-check.mjs
+# applies itself, and a Stata or SAS log is the author's material.
 **/*.aux
 **/*.bbl
 **/*.blg
-**/*.out
 **/*.toc
 **/*.synctex.gz
 **/_site/**

@@ -1,0 +1,1 @@
+The border in wiki/ could not be checked: git did not answer inside this repository, so changes under wiki/generated/ and to pages of another generator cannot be seen. Git's message is below; once git works here, run the check again.

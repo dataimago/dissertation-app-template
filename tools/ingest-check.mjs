@@ -12,9 +12,12 @@
 //    it, and raw/.ingestignore has no say over the inbox, whatever its lines:
 //    the inbox is where material waits, so the check cannot be green while
 //    something waits. Three things may stay: the placeholder (.dataimago-keep,
-//    .gitkeep), build byproducts (the fixed rule in tools/ingest-classes.mjs),
-//    and a file whose MANIFEST.md row says it is at raw/inbox/… and
-//    `no: too large` or `no: byproduct`.
+//    .gitkeep), build byproducts (the fixed rule in tools/ingest-classes.mjs:
+//    a .log or .out only beside a .tex, .Rnw or .qmd of the same stem, or
+//    after /ingest moved that source out of the same inbox folder, as the
+//    source's manifest Item cell says), and a file whose
+//    MANIFEST.md row says it is at raw/inbox/… and `no: too large`. A row
+//    saying `no: byproduct` excuses nothing the rule does not.
 // 3. If the files of version 1.0 are recorded (raw/inventory/version-1.0-files.txt,
 //    written by /ingest), raw/manuscript/ holds exactly those files. The lock
 //    itself (LOCKED.md at the top of the folder), .gitkeep and build byproducts
@@ -26,12 +29,14 @@
 //    pages), no page whose `generator:` is not /ingest's own was changed, and
 //    every page /ingest wrote from the author's R package or the generator's
 //    pages is one the author accepted (raw/inventory/package-proposals.md).
-//    The first two need git; outside a repository the check says so.
+//    The first two need git; outside a repository the check says so and
+//    passes, and inside one where git does not answer it says the border could
+//    not be checked and fails.
 //
 // Exit 1 on any of them, so the author (and CI, as a reminder) can see it.
 import fs from 'node:fs';
 import path from 'node:path';
-import { VERSION_ONE_RECORD, isVersionOneFile, placeFor } from './ingest-classes.mjs';
+import { VERSION_ONE_RECORD, isVersionOneFile, placeFor, sourceBeside } from './ingest-classes.mjs';
 import { GENERATED, PROPOSALS, borderChanges, sourcesOf, unacceptedPages } from './ingest-border.mjs';
 
 const root = process.cwd();
@@ -56,22 +61,6 @@ const ignored = (rel) => ignore.some(re => re.test(rel));
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 const allFiles = walk(rawDir).map(f => path.relative(rawDir, f).split(path.sep).join('/'));
 const inInbox = (rel) => rel.startsWith('inbox/');
-const byproduct = (rel) => placeFor(rel)?.class === 'byproduct';
-const placeholder = (rel) => ['.dataimago-keep', '.gitkeep'].includes(path.basename(rel));
-// The ignore list decides for every folder but the inbox. In the inbox only
-// the placeholder and build byproducts are skipped, by rules the author's
-// list cannot widen: repositories made before this check looked at the inbox
-// carry `inbox/**`, and no line, that one or any other, may hide it.
-const rawFiles = allFiles.filter(rel => inInbox(rel) ? !placeholder(rel) && !byproduct(rel) : !ignored(rel));
-
-const cited = new Set();
-const wikiDir = path.join(root, 'wiki');
-if (fs.existsSync(wikiDir)) {
-  // A link is never opened: it may point into raw/private/.
-  for (const f of walk(wikiDir).filter(f => /\.(md|qmd)$/.test(f) && !fs.lstatSync(f).isSymbolicLink())) {
-    for (const v of sourcesOf(fs.readFileSync(f, 'utf8'))) if (v.startsWith('raw/')) cited.add(v.slice(4));
-  }
-}
 const manifest = fs.existsSync(path.join(rawDir, 'MANIFEST.md')) ? fs.readFileSync(path.join(rawDir, 'MANIFEST.md'), 'utf8') : '';
 const manifestRows = manifest.split('\n').filter(l => l.trim().startsWith('|'));
 // A table cell holding exactly this path, with or without backticks.
@@ -81,7 +70,34 @@ const cells = new Set(manifestRows.flatMap(cellsOf));
 // Folders below a category (raw/<category>/<folder>/…), each ending in a slash.
 const folderCells = [...cells].filter(c => /^raw\/[^/]+\/.+\/$/.test(c));
 const listed = (rel) => cells.has('raw/' + rel) || folderCells.some(folder => ('raw/' + rel).startsWith(folder));
-const leftOnPurpose = (rel) => manifestRows.some(row => hasCell(row, 'raw/' + rel) && /\|\s*no: (too large|byproduct)\s*\|/.test(row));
+// A .log or .out is build output when its source (a .tex, .Rnw or .qmd of
+// the same stem) is beside it. In the inbox it may also be one whose source
+// /ingest moved out: the manifest's Item cell for that source is its old path
+// there, raw/inbox/<folder>/<stem>.<ext>, and only that exact path pairs them.
+const besideInRaw = sourceBeside(allFiles);
+const movedFromInbox = sourceBeside([...cells].filter((c) => c.startsWith('raw/inbox/')).map((c) => c.slice('raw/'.length)));
+const hasSource = (rel) => besideInRaw(rel) || (inInbox(rel) && movedFromInbox(rel));
+const byproduct = (rel) => placeFor(rel, {}, hasSource)?.class === 'byproduct';
+const placeholder = (rel) => ['.dataimago-keep', '.gitkeep'].includes(path.basename(rel));
+// The ignore list decides for every folder but the inbox. In the inbox only
+// the placeholder and build byproducts are skipped, by rules the author's
+// list cannot widen: repositories made before this check looked at the inbox
+// carry `inbox/**`, and no line, that one or any other, may hide it. Build
+// byproducts are skipped everywhere by the same rule, so a .log beside its
+// source needs no ignore line and a Stata log with none is counted.
+const rawFiles = allFiles.filter(rel => inInbox(rel) ? !placeholder(rel) && !byproduct(rel) : !ignored(rel) && !byproduct(rel));
+
+const cited = new Set();
+const wikiDir = path.join(root, 'wiki');
+if (fs.existsSync(wikiDir)) {
+  // A link is never opened: it may point into raw/private/.
+  for (const f of walk(wikiDir).filter(f => /\.(md|qmd)$/.test(f) && !fs.lstatSync(f).isSymbolicLink())) {
+    for (const v of sourcesOf(fs.readFileSync(f, 'utf8'))) if (v.startsWith('raw/')) cited.add(v.slice(4));
+  }
+}
+// Only a file too large for git may stay with a row: a byproduct stays by the
+// rule above, and a row calling some other file a byproduct excuses nothing.
+const leftOnPurpose = (rel) => manifestRows.some(row => hasCell(row, 'raw/' + rel) && /\|\s*no: too large\s*\|/.test(row));
 
 const unsorted = rawFiles.filter(rel => inInbox(rel) && !leftOnPurpose(rel));
 const missing = rawFiles.filter(rel => !inInbox(rel) && !cited.has(rel) && !listed(rel));
@@ -93,21 +109,25 @@ const added = [];
 const gone = [];
 const present = allFiles.filter(rel => rel.startsWith('manuscript/')).map(rel => rel.slice('manuscript/'.length));
 let listsVersionOne = false;
+let recorded = new Set();
+if (state.recorded) recorded = new Set(fs.readFileSync(recordPath, 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#')));
+// A .log or .out in the locked folder is build output beside its source, on disk or listed.
+const manuscriptSource = sourceBeside([...present, ...recorded]);
+const isVersionOne = (f) => isVersionOneFile(f, manuscriptSource);
 if (state.recorded) {
-  const recorded = new Set(fs.readFileSync(recordPath, 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#')));
-  listsVersionOne = [...recorded].some(isVersionOneFile);
+  listsVersionOne = [...recorded].some(isVersionOne);
   // Paths below raw/manuscript/. What is not a file of version 1.0 (the lock,
   // .gitkeep, build byproducts: isVersionOneFile) is not counted either way.
-  for (const f of present) if (!recorded.has(f) && isVersionOneFile(f)) added.push(f);
+  for (const f of present) if (!recorded.has(f) && isVersionOne(f)) added.push(f);
   // A listed file is missing only if it is not on disk. A byproduct an older
   // list names is no part of version 1.0, so cleaning it away is not a loss.
-  for (const f of recorded) if (!present.includes(f) && isVersionOneFile(f)) gone.push(f);
+  for (const f of recorded) if (!present.includes(f) && isVersionOne(f)) gone.push(f);
 }
 // Locked, and neither the folder nor the list has a file of a dissertation:
 // version 1.0 has not arrived. Not a failure (a dissertation that stays in a
 // referenced repository looks the same from here), but /ingest and
 // /import-manuscript decide by this line.
-const notArrived = state.locked && !present.some(isVersionOneFile) && !listsVersionOne;
+const notArrived = state.locked && !present.some(isVersionOne) && !listsVersionOne;
 
 // The count: every file that is counted, less every file something is wrong
 // with. A file added to the locked folder and a version 1.0 file that is gone
@@ -142,13 +162,16 @@ if (gone.length) {
   for (const f of gone) console.log('  raw/manuscript/' + f);
 }
 if (notArrived) {
-  console.log("raw/manuscript/ is locked and no file of a dissertation is in it yet (LOCKED.md, .gitkeep and build byproducts are not counted). Unless the dissertation stays in a referenced repository, version 1.0 has not arrived: put the dissertation's files in raw/inbox/ and run /ingest.");
+  console.log("raw/manuscript/ is locked and no file of a dissertation is in it yet (LOCKED.md, .gitkeep, build byproducts and .log or .out files are not counted). Unless the dissertation stays in a referenced repository, version 1.0 has not arrived: put the dissertation's files in raw/inbox/ and run /ingest.");
 }
 // 4. The border in wiki/.
 const border = borderChanges(root);
 const unaccepted = unacceptedPages(root);
-if (!border.checked) {
-  console.log(`not a git repository, so changes under ${GENERATED}/ and to pages of another generator cannot be seen here`);
+const copy = (name) => fs.readFileSync(path.join(root, 'src', 'copy', name), 'utf8').trim();
+if (border.why === 'not-a-repository') console.log(copy('ingest-border-not-a-repository.txt'));
+if (border.why === 'git-failed') {
+  console.log(copy('ingest-border-not-checked.txt'));
+  if (border.message) console.log(`  git: ${border.message}`);
 }
 if (border.violations.length) {
   console.log(`changed where /ingest never writes since the last commit (${GENERATED}/ is dataimago::ai()'s, and a page whose generator: is not /ingest's own is not /ingest's to edit).`);
@@ -159,4 +182,4 @@ if (unaccepted.length) {
   console.log(`written by /ingest from your R package or the generator's pages without your yes (no row of ${PROPOSALS} with this page and the status accepted):`);
   for (const p of unaccepted) console.log('  ' + p);
 }
-if (unsorted.length || missing.length || added.length || gone.length || border.violations.length || unaccepted.length) process.exit(1);
+if (unsorted.length || missing.length || added.length || gone.length || border.why === 'git-failed' || border.violations.length || unaccepted.length) process.exit(1);

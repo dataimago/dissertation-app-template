@@ -19,7 +19,7 @@
 //
 //   package: none: <a message from src/copy/>
 //   package: none (<folder>): <a message from src/copy/>
-//   generated: none: <a message from src/copy/>
+//   generated: none: <a message from src/copy/>   (no folder, or a folder with no pages)
 //
 // The package is the one tools/book-home.mjs names, on its `package folder:`
 // line (the new R package dissertation.ai made) or its `linked package:` line
@@ -50,7 +50,9 @@ if (home.status !== 'ok' && home.status !== 'referenced') {
   const folder = home.packageFolder ?? home.linkedPackage;
   if (!folder) {
     // A referenced whole-dissertation repository is still read in place (the skill's step 0).
-    out.push(`package: none: ${message(home.home === 'referenced' ? 'ingest-referenced-no-package.txt' : 'ingest-no-package.txt')}`);
+    // A package linked outside packages/r-packages/<name> is not read, and its path is not repeated.
+    const why = home.home === 'referenced' ? 'ingest-referenced-no-package.txt' : home.linkedElsewhere ? 'ingest-package-not-at-built-path.txt' : 'ingest-no-package.txt';
+    out.push(`package: none: ${message(why)}`);
   } else {
     const pkg = packageFiles(root, folder);
     if (pkg.status === 'ok') {
@@ -66,6 +68,9 @@ if (home.status !== 'ok' && home.status !== 'referenced') {
 const generated = generatedFiles(root);
 if (generated && generated.length) {
   out.push(`generated: ${GENERATED}/ (dataimago::ai()'s pages: read them and propose around them; /ingest never writes there)`, ...generated.map((f) => `  ${f}`));
+} else if (generated) {
+  // The folder is there and holds no page: not the same as no folder.
+  out.push(`generated: none: ${message('ingest-generated-empty.txt')}`);
 } else {
   // "Read the package's own files instead" only when the tool listed them.
   out.push(`generated: none: ${message(packageListed ? 'ingest-no-generated-pages-package.txt' : 'ingest-no-generated-pages.txt')}`);

@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BY_NAME, VERSION_ONE_RECORD, isVersionOneFile, placeFor } from './ingest-classes.mjs';
+import { PRISTINE } from './ingest.fixtures.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(join(REPO, rel), 'utf8');
@@ -31,14 +32,19 @@ const VERSION_ONE = {
   'refs.bib': '@misc{first2025, title = {An invented v1.0 entry}, year = {2025}}\n',
 };
 
-/** A throwaway repository: the template's check and guides, plus `files`. */
+/**
+ * A throwaway repository: the template's check, its messages, the pristine raw/
+ * files (tools/ingest.fixtures.mjs, never this repository's own, which /ingest
+ * and the author change), plus `files`.
+ */
 function repo(files = {}) {
   const root = mkdtempSync(join(tmpdir(), 'ingest-check-'));
-  for (const f of ['tools/ingest-check.mjs', 'tools/ingest-classes.mjs', 'tools/ingest-border.mjs', 'raw/.ingestignore', 'raw/README.md', 'raw/INBOX.md', 'raw/PRIVATE.md', 'raw/MANIFEST.md', 'raw/inbox/.dataimago-keep', 'raw/drafts/.gitkeep']) {
+  const copies = readdirSync(join(REPO, 'src', 'copy')).map((n) => `src/copy/${n}`);
+  for (const f of ['tools/ingest-check.mjs', 'tools/ingest-classes.mjs', 'tools/ingest-border.mjs', ...copies]) {
     mkdirSync(dirname(join(root, f)), { recursive: true });
     cpSync(join(REPO, f), join(root, f));
   }
-  for (const [rel, text] of Object.entries(files)) {
+  for (const [rel, text] of Object.entries({ ...PRISTINE, ...files })) {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
     writeFileSync(join(root, rel), text);
   }
@@ -112,7 +118,7 @@ test('once version 1.0 is recorded, nothing is placed in raw/manuscript/ by its 
   const closed = { locked: true, recorded: true };
   for (const rule of BY_NAME) {
     for (const name of [...(rule.extensions ?? []).map((e) => 'x' + e), ...(rule.names ?? [])]) {
-      assert.notEqual(placeFor(name, closed).to, 'raw/manuscript/', name);
+      assert.notEqual(placeFor(name, closed, () => true).to, 'raw/manuscript/', name);
     }
   }
 });
@@ -184,7 +190,7 @@ test('every folder a rule files into ships with the template and is described to
     assert.ok(read('REUSE.toml').includes(`"${folder}.gitkeep"`), `REUSE.toml does not list ${folder}.gitkeep`);
   }
   for (const cls of new Set(BY_NAME.map((r) => r.class))) {
-    assert.ok(read('raw/MANIFEST.md').includes('`' + cls + '`'), `raw/MANIFEST.md's categories lack ${cls}`);
+    assert.ok(PRISTINE['raw/MANIFEST.md'].includes('`' + cls + '`'), `raw/MANIFEST.md's categories lack ${cls}`);
   }
 });
 
@@ -200,7 +206,7 @@ test('the files the skills are told to use exist, and the check is what package.
 });
 
 test('the inbox is not on the ignore list', () => {
-  const lines = read('raw/.ingestignore').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  const lines = PRISTINE['raw/.ingestignore'].split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   assert.ok(!lines.some((l) => l.startsWith('inbox/')), 'raw/.ingestignore still skips the inbox');
 });
 
@@ -254,7 +260,7 @@ test('a manifest row does not make an unsorted inbox file green', () => {
 test('an ignore line for the inbox in an older repository does not hide it', () => {
   const root = lockedRepo(prefixed('raw/inbox/', INBOX));
   try {
-    writeFileSync(join(root, 'raw', '.ingestignore'), read('raw/.ingestignore') + 'inbox/**\n');
+    writeFileSync(join(root, 'raw', '.ingestignore'), PRISTINE['raw/.ingestignore'] + 'inbox/**\n');
     assert.equal(check(root).status, 1);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
@@ -333,7 +339,7 @@ test('a build byproduct in the locked folder is neither an added file nor a miss
 test("the author's ignore list cannot hide a file added to the locked folder", () => {
   const root = lockedRepo({ 'raw/manuscript/extra-refs.bib': INBOX['extra-refs.bib'] });
   try {
-    writeFileSync(join(root, 'raw', '.ingestignore'), read('raw/.ingestignore') + 'manuscript/**\n**/*.bib\n');
+    writeFileSync(join(root, 'raw', '.ingestignore'), PRISTINE['raw/.ingestignore'] + 'manuscript/**\n**/*.bib\n');
     const { status, out } = check(root);
     assert.equal(status, 1, out);
     assert.match(out, /raw\/manuscript\/extra-refs\.bib/);
@@ -343,7 +349,7 @@ test("the author's ignore list cannot hide a file added to the locked folder", (
 test('the skill changes nothing in the locked folder without a yes, and records the same files the check compares', () => {
   const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
   // the record leaves out what the check leaves out
-  assert.ok(skill.includes('leaving out `LOCKED.md`, `.gitkeep` and build byproducts'), 'the record rule does not leave out byproducts');
+  assert.ok(skill.includes('leaving out `LOCKED.md`, `.gitkeep`, build byproducts'), 'the record rule does not leave out byproducts');
   // no restore command is given to run on being told only
   assert.ok(!skill.includes('`git checkout -- raw/manuscript/<file>`), after telling'), 'a restore still runs without a yes');
   const at = skill.indexOf('A file it reports as missing');
@@ -381,7 +387,7 @@ test('no ignore line of any shape hides the inbox, and only the top LOCKED.md is
   for (const line of ['**', '**/inbox/**', '*/**', '**/*.md\n**/*.do\n**/*.bib']) {
     const root = lockedRepo(prefixed('raw/inbox/', INBOX));
     try {
-      writeFileSync(join(root, 'raw', '.ingestignore'), read('raw/.ingestignore') + line + '\n');
+      writeFileSync(join(root, 'raw', '.ingestignore'), PRISTINE['raw/.ingestignore'] + line + '\n');
       const { status, out } = check(root);
       assert.equal(status, 1, `${line}: ${out}`);
       for (const name of Object.keys(INBOX)) assert.ok(out.includes(`raw/inbox/${name}`), `${line}: ${name}`);
@@ -436,7 +442,7 @@ test('before version 1.0 is recorded the locked folder may still be filled', () 
 });
 
 test('byproducts and a file recorded as too large may stay in the inbox', () => {
-  const root = lockedRepo(prefixed('raw/inbox/', { 'thesis.aux': '', '.DS_Store': '', 'sub/thesis.log': '', 'scans.zip': 'invented' }));
+  const root = lockedRepo(prefixed('raw/inbox/', { 'thesis.aux': '', '.DS_Store': '', 'sub/thesis.toc': '', 'scans.zip': 'invented' }));
   try {
     assert.equal(check(root).status, 1, 'the large file is not recorded yet');
     listInManifest(root, []);
@@ -532,7 +538,7 @@ test('a lock with no dissertation behind it is not a loop: both skills send the 
     assert.ok(before.includes(needle), `import-manuscript, a dissertation present and no list, does not say: ${needle}`);
   }
   const empty = pre.slice(at);
-  for (const needle of ['version 1.0 has not arrived', 'whether or not the list exists', 'Running `/ingest` now would change nothing', 'in `raw/inbox/`', 'then run `/ingest`', 'writes the list', 'derive no chapter', 'Put nothing in `raw/manuscript/` yourself']) {
+  for (const needle of ['version 1.0 has not arrived', 'whether or not the list exists', 'running `/ingest` now would change nothing', 'in `raw/inbox/`', 'then run `/ingest`', 'writes the list', 'derive no chapter', 'put nothing in `raw/manuscript/` yourself']) {
     assert.ok(empty.includes(needle), `import-manuscript, lock and no dissertation, does not say: ${needle}`);
   }
 
@@ -555,4 +561,312 @@ test('a lock with no dissertation behind it is not a loop: both skills send the 
       assert.ok(text.includes(needle), `${name}, on when /import-manuscript follows, does not say: ${needle}`);
     }
   }
+});
+
+// ── wi-20261129-ingest-manuals-and-import-stop ─────────────────────────────
+
+test('a .log or .out is a byproduct only beside a .tex, .Rnw or .qmd of the same stem: a Stata log alone is unsorted', () => {
+  // by its name alone a .log decides nothing
+  for (const name of ['analysis.log', 'thesis.log', 'thesis.out']) assert.equal(placeFor(name, {}), null, name);
+  const root = lockedRepo(prefixed('raw/inbox/', { 'analysis.do': INBOX['analysis.do'], 'analysis.log': 'invented Stata log\n', 'model.out': 'invented SAS output\n' }));
+  try {
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.match(out, /raw\/inbox\/analysis\.log\s+→ its name does not say/);
+    assert.match(out, /raw\/inbox\/model\.out\s+→ its name does not say/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+  // beside its source, in the inbox: a byproduct, whichever of the three the source is
+  for (const source of ['thesis.tex', 'thesis.Rnw', 'thesis.qmd']) {
+    const r = repo(prefixed('raw/inbox/', { [`sub/${source}`]: 'invented\n', 'sub/thesis.log': '', 'sub/thesis.out': '', 'other/thesis.log': '' }));
+    try {
+      const { out } = check(r);
+      assert.match(out, new RegExp(`raw/inbox/sub/${source.replace('.', '\\.')}`), source);
+      assert.doesNotMatch(out, /raw\/inbox\/sub\/thesis\.(log|out)/, source);
+      // a log in another folder with no source beside it is not this one's
+      assert.match(out, /raw\/inbox\/other\/thesis\.log/, source);
+    } finally { rmSync(r, { recursive: true, force: true }); }
+  }
+});
+
+test('once /ingest has moved the source out of the inbox, the .log it left beside it is still a byproduct', () => {
+  const root = repo(prefixed('raw/inbox/', { 'thesis.tex': '% invented\n', 'thesis.log': '', 'thesis.aux': '' }));
+  try {
+    mkdirSync(join(root, 'raw', 'drafts'), { recursive: true });
+    renameSync(join(root, 'raw', 'inbox', 'thesis.tex'), join(root, 'raw', 'drafts', 'thesis.tex'));
+    // the manifest's Item cell says where the source was in the inbox: that pairs the log with it
+    listInManifest(root, [['raw/inbox/thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
+    const { status, out } = check(root);
+    assert.equal(status, 0, out);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('review round 1: a source of the same name elsewhere in raw/ does not make an inbox .log a byproduct', () => {
+  // a locked dissertation's thesis.tex, and a draft's chapter1.tex, never moved from the inbox
+  const root = lockedRepo({ 'raw/drafts/chapter1.tex': '% invented\n', ...prefixed('raw/inbox/', { 'thesis.log': 'invented Stata log\n', 'chapter1.out': 'invented\n' }) });
+  try {
+    listInManifest(root, [['chapter1.tex', 'drafts', 'raw/drafts/chapter1.tex']]);
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.ok(out.includes('raw/inbox/thesis.log'), out);
+    assert.ok(out.includes('raw/inbox/chapter1.out'), out);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+  // moved from beside it, but the manifest does not say it came from there: still unsorted
+  const moved = repo(prefixed('raw/inbox/', { 'sub/thesis.tex': '% invented\n', 'sub/thesis.log': '' }));
+  try {
+    mkdirSync(join(moved, 'raw', 'drafts'), { recursive: true });
+    renameSync(join(moved, 'raw', 'inbox', 'sub', 'thesis.tex'), join(moved, 'raw', 'drafts', 'thesis.tex'));
+    listInManifest(moved, [['raw/inbox/thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
+    assert.equal(check(moved).status, 1, 'a row for raw/inbox/thesis.tex does not pair raw/inbox/sub/thesis.log');
+    listInManifest(moved, [['raw/inbox/sub/thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
+    assert.equal(check(moved).status, 0, check(moved).out);
+  } finally { rmSync(moved, { recursive: true, force: true }); }
+});
+
+test('review round 1: a .log or .out the author keeps is counted by the check (git ignores a .log until the author adds it); a build log is not counted', () => {
+  const root = repo({ 'raw/code/analysis.log': 'invented Stata log\n', 'raw/code/model.out': 'invented\n', 'raw/drafts/thesis.tex': '% invented\n', 'raw/drafts/thesis.log': '' });
+  try {
+    listInManifest(root, [['thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.match(out, /un-ingested:[\s\S]*raw\/code\/analysis\.log/);
+    assert.match(out, /raw\/code\/model\.out/);
+    assert.doesNotMatch(out, /raw\/drafts\/thesis\.log/);
+    listInManifest(root, [['analysis.log', 'code', 'raw/code/analysis.log'], ['model.out', 'code', 'raw/code/model.out']]);
+    assert.equal(check(root).status, 0, check(root).out);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+  // review round 2: git still ignores every .log (generate.yml runs `git add .`, and a
+  // log may hold paths and names); the author adds one they want kept, themselves
+  const g = mkdtempSync(join(tmpdir(), 'ingest-gitignore-'));
+  try {
+    cpSync(join(REPO, '.gitignore'), join(g, '.gitignore'));
+    spawnSync('git', ['init', '-q'], { cwd: g });
+    const ignored = (rel) => spawnSync('git', ['check-ignore', '-q', rel], { cwd: g }).status === 0;
+    for (const rel of ['raw/code/analysis.log', 'raw/manuscript/thesis.log', 'raw/inbox/analysis.log', 'npm-debug.log']) assert.equal(ignored(rel), true, rel);
+  } finally { rmSync(g, { recursive: true, force: true }); }
+  const ignoreLines = PRISTINE['raw/.ingestignore'].split('\n').map((l) => l.trim());
+  assert.ok(!ignoreLines.includes('**/*.log') && !ignoreLines.includes('**/*.out'), 'raw/.ingestignore still hides every .log or .out');
+});
+
+test('review round 1: INBOX.md, the skill and the manifest say the same about a .log left behind', () => {
+  const inbox = read('raw/INBOX.md').replace(/\s+/g, ' ');
+  assert.ok(inbox.includes('or was moved out of that folder by `/ingest`'), 'INBOX.md does not state the moved-source case');
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  assert.ok(skill.includes('The Item cell of a file from the inbox is its path there, `raw/inbox/<its path>`'), 'the skill does not say how the manifest records where a file was');
+});
+
+test('a manifest row "no: byproduct" excuses nothing: only a byproduct by the rule, or a file too large, stays in the inbox', () => {
+  const root = lockedRepo(prefixed('raw/inbox/', { 'chapter.docx': 'invented\n', 'stata.log': 'invented\n' }));
+  try {
+    const p = join(root, 'raw', 'MANIFEST.md');
+    writeFileSync(p, readFileSync(p, 'utf8') + '| chapter.docx | byproduct | raw/inbox/chapter.docx | no: byproduct | build output |\n| stata.log | byproduct | raw/inbox/stata.log | no: byproduct | build output |\n');
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.ok(out.includes('raw/inbox/chapter.docx'), out);
+    assert.ok(out.includes('raw/inbox/stata.log'), out);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+  // and the skill says the same: a manifest row lets only a file too large stay
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  assert.ok(skill.includes('`.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd'), 'the byproduct row does not say when a .log is one');
+  assert.ok(read('raw/INBOX.md').replace(/\s+/g, ' ').includes('A `.log` or `.out` is a build leftover only when a `.tex`, `.Rnw` or `.qmd` of the same name is beside it'), 'INBOX.md does not say when a .log may stay');
+});
+
+test("the layout lines and CI's warning say what the check does: the inbox is not always emptied, and every red case is named", () => {
+  const layout = read('KNOWLEDGE.md').split('\n').find((l) => l.trim().startsWith('inbox/'));
+  assert.ok(layout, 'KNOWLEDGE.md has no inbox/ layout line');
+  assert.doesNotMatch(layout, /empties it/);
+  assert.match(layout, /waits here/);
+  const row = read('raw/README.md').split('\n').find((l) => l.startsWith('| `inbox/` |'));
+  assert.doesNotMatch(row, /empties it/);
+  assert.match(row, /waits there/);
+  const ci = read('.github/workflows/ci.yml');
+  const warning = ci.split('\n').find((l) => l.includes('::warning'));
+  assert.ok(warning, 'ci.yml has no warning');
+  for (const needle of ['not in your knowledge base', 'unsorted in raw/inbox/', 'raw/manuscript/', 'version 1.0', 'wiki/', 'could not be checked']) {
+    assert.ok(warning.includes(needle), `CI's warning does not name: ${needle}`);
+  }
+});
+
+/** The numbered list of writes under raw/ in a manual, whitespace collapsed. */
+function writesList(manual) {
+  const text = read(manual);
+  const at = text.indexOf('The skills make these writes under `raw/`');
+  assert.ok(at > 0, `${manual} does not list the writes under raw/`);
+  const end = text.indexOf('Beyond these, a skill creates or changes no other file under `raw/`.', at);
+  assert.ok(end > at, `${manual}: the list does not end by saying there are no others`);
+  return text.slice(at, end).replace(/\s+/g, ' ');
+}
+
+test('both manuals list every write the skills make under raw/, and when, in the same words', () => {
+  const agents = writesList('AGENTS.md');
+  assert.equal(writesList('KNOWLEDGE.md'), agents, 'AGENTS.md and KNOWLEDGE.md list the writes differently');
+  for (const needle of [
+    'moves each file out of `raw/inbox/`', // the sort
+    '`raw/MANIFEST.md`', '`raw/inventory/corpus-inventory.yaml`', '`raw/inventory/package-proposals.md`', '`raw/inventory/stand-alone/`', // its records
+    'writes `raw/inventory/version-1.0-files.txt`', 'only after the author has seen the list and said yes', '`home: referenced`', // the record, and when
+    'added to `raw/manuscript/` after version 1.0 was recorded out to the folder it belongs in', // a late file out
+    'puts back a version 1.0 file that is missing from `raw/manuscript/`', // a missing file back
+    'belonged to version 1.0 and was left out', '`# added <date>: <path> ("<their words>")`', // a left-out file in
+    '`# removed <date>: <path> ("<their words>")`', // a removal recorded
+    'appends one sentence to `raw/manuscript/LOCKED.md`', // /import-manuscript
+  ]) assert.ok(agents.includes(needle), `the list of writes does not say: ${needle}`);
+});
+
+test('an older repository gets its version 1.0 record only on the author\'s word', () => {
+  const ingest = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  const older = ingest.slice(ingest.indexOf('One case is different'), ingest.indexOf('- **Recorded.**'));
+  assert.doesNotMatch(older, /Write the record first, from what the folder holds now/);
+  for (const needle of ['Show the author the list', 'write it only after their yes', 'Until they answer, write no record', 'sort the inbox as **recorded**']) {
+    assert.ok(older.includes(needle), `the older-repository case does not say: ${needle}`);
+  }
+});
+
+test('every manual that says nothing is added to version 1.0 names the one exception', () => {
+  for (const manual of ['AGENTS.md', 'KNOWLEDGE.md', 'raw/README.md', 'README.md']) {
+    const text = read(manual).replace(/\s+/g, ' ');
+    assert.match(text, /left out of version 1\.0|belonged to version 1\.0 and was left out/, `${manual} does not name the left-out exception`);
+  }
+  const agents = read('AGENTS.md').replace(/\s+/g, ' ');
+  const lock = agents.slice(agents.indexOf('- **If `raw/manuscript/LOCKED.md` exists, it governs.**'));
+  assert.match(lock.slice(0, 1200), /none is added[^.]*except a file the author names as left out of version 1\.0/);
+  assert.match(read('raw/README.md').replace(/\s+/g, ' '), /nothing is added to it[^|]*left out of version 1\.0/);
+  assert.match(read('README.md').replace(/\s+/g, ' '), /nothing you bring later is added to them[^.]*left out of version 1\.0/);
+});
+
+test('a referenced repository is decided by the home: referenced line, never by reading LOCKED.md', () => {
+  for (const doc of ['.claude/skills/ingest/SKILL.md', '.claude/skills/import-manuscript/SKILL.md', 'AGENTS.md', 'KNOWLEDGE.md']) {
+    const text = read(doc).replace(/\s+/g, ' ');
+    assert.doesNotMatch(text, /`LOCKED\.md` says the dissertation stays/, doc);
+    assert.doesNotMatch(text, /nothing is referenced/, doc);
+    assert.ok(text.includes('`home: referenced`'), `${doc} does not decide by the home: referenced line`);
+  }
+  const ingest = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  assert.doesNotMatch(ingest, /`source\.referencedRepo` set \(/);
+});
+
+test('/import-manuscript says /ingest would change nothing only when the inbox is empty', () => {
+  const imp = read('.claude/skills/import-manuscript/SKILL.md').replace(/\s+/g, ' ');
+  const pre = imp.slice(imp.indexOf('Preconditions:'), imp.indexOf('## 1.'));
+  const waiting = pre.indexOf('The check also lists files unsorted in `raw/inbox/`');
+  const empty = pre.indexOf('The inbox is empty');
+  assert.ok(waiting > 0 && empty > waiting, 'the not-arrived case does not split on the inbox');
+  assert.ok(pre.slice(waiting, empty).includes('run `/ingest`'), 'with the dissertation waiting in the inbox, it does not send the author to /ingest');
+  assert.ok(!pre.slice(0, empty).includes('would change nothing'), '"would change nothing" is said before the inbox is known to be empty');
+  assert.ok(pre.slice(empty).includes('would change nothing'));
+});
+
+test("the assistant's run: the skill leaves no choice open on the lock, dates, the manifest, the count and the hand-off", () => {
+  const ingest = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  // step 5 keys on the lock, and says what to do when the spec has no manuscript status
+  const step5 = ingest.slice(ingest.indexOf('## 5. Propose refinements'), ingest.indexOf('## 6.'));
+  assert.doesNotMatch(step5, /If `thesis\.manuscript\.status` is `locked-v1`/);
+  for (const needle of ['Only if `raw/manuscript/LOCKED.md` exists', 'no such field', 'The lock decides', 'still holding the template']) {
+    assert.ok(step5.includes(needle), `step 5 does not say: ${needle}`);
+  }
+  // one form of date
+  assert.ok(ingest.includes('Every `<date>` this skill writes is the day of the run as `YYYY-MM-DD`'), 'the skill does not fix the form of a date');
+  // the manifest's top lines, a second run, and a file moved but not yet committed
+  for (const needle of ['`Status: ingested`', '`Last ingest: <date>`', 'On a re-run, rewrite `raw/MANIFEST.md` whole', 'keep every row of an earlier run', 'rewrite the report whole', 'the history of runs is `wiki/log.md`', 'a file moved into a category that git tracks and not yet committed is `yes`']) {
+    assert.ok(ingest.includes(needle), `the skill does not say: ${needle}`);
+  }
+  // the count is the check's own line, not npm's banner
+  assert.doesNotMatch(ingest, /paste its first line/);
+  assert.ok(ingest.includes('the line that begins `ingest-check:`'), 'the skill does not say which line is the count');
+  // the hand-off names /import-manuscript only when there is a book folder to import into
+  const handOff = ingest.slice(ingest.indexOf('## 7. Hand-off'));
+  for (const needle of ['`node tools/book-home.mjs`', '`no book folder: …`', 'does not run', '`src/copy/book-home-not-run.txt`', '`git submodule update --init`']) {
+    assert.ok(handOff.includes(needle), `the hand-off does not say: ${needle}`);
+  }
+});
+
+test('the skill and AGENTS.md name every reason the check is red, the border and a git failure included', () => {
+  const ingest = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  const step6 = ingest.slice(ingest.indexOf('End with `npm run ingest:check`'), ingest.indexOf('## 7.'));
+  assert.doesNotMatch(step6, /red for three reasons/);
+  for (const needle of ['red for four reasons', '**The border in `wiki/`**', '`put back:`', 'could not be checked']) {
+    assert.ok(step6.includes(needle), `step 6 does not say: ${needle}`);
+  }
+  const row = read('AGENTS.md').split('\n').find((l) => l.startsWith('| `tools/ingest-check.mjs` |'));
+  assert.ok(row.includes('could not be checked'), "AGENTS.md's row for the check does not say a git failure is red");
+  // one form of date, and a work item's id is the one place it loses its dashes
+  assert.doesNotMatch(ingest, /a status or a file name alike/);
+  assert.ok(ingest.includes("a work item's id and file name (step 6) carry it without dashes"));
+});
+
+test('review round 2: "Kept in git?" is yes only where git will track the file, never for raw/private/ or a .log', () => {
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  assert.doesNotMatch(skill, /a file moved into a category and not yet committed is `yes`/);
+  for (const needle of [
+    'a file moved into a category that git tracks and not yet committed is `yes`',
+    'A file moved to `raw/private/` is `no: private`, and the report never asks the author to commit it',
+    '`no: git ignores .log files`',
+    '`git add -f -- "raw/<category>/<file>.log"`',
+  ]) assert.ok(skill.includes(needle), `the skill does not say: ${needle}`);
+  assert.doesNotMatch(skill, /git does not ignore a `\.log` under a category folder/);
+});
+
+test("overseer's run: an author's log has a place, the manifest's top agrees with the shipped file, one log order, step 1 by the check, the containment form", () => {
+  const skill = read('.claude/skills/ingest/SKILL.md');
+  const flat = skill.replace(/\s+/g, ' ');
+  // (2) an author's own .log or .out: where it goes
+  const row = skill.split('\n').find((l) => l.startsWith('| `byproduct` |'));
+  assert.doesNotMatch(row, /goes by the rows above or is `unknown`/);
+  assert.ok(row.includes('to `raw/code/`, beside it') && row.includes('ask the author'), 'the byproduct row does not say where an author\'s log goes');
+  // (3) the skill names the shipped file's own lines
+  const shipped = PRISTINE['raw/MANIFEST.md'];
+  assert.ok(shipped.startsWith('# raw/ manifest\n'), 'the shipped manifest does not open with its heading');
+  assert.ok(shipped.includes('\nStatus: no ingest yet.\n'));
+  for (const needle of ['`# raw/ manifest`', '`Status: no ingest yet.`', '`Status: ingested`', '`Last ingest: <date>`']) {
+    assert.ok(flat.includes(needle), `the skill does not name the manifest line ${needle}`);
+  }
+  assert.doesNotMatch(flat, /The top of the file is two lines/);
+  assert.doesNotMatch(flat, /its `Status:` is not `no ingest yet`\)/);
+  // (4) one order for wiki/log.md, in the same words
+  const ORDER = 'newest first: each entry is added at the top, and no entry is ever changed or removed';
+  for (const doc of ['KNOWLEDGE.md', '.claude/skills/ingest/SKILL.md', '.claude/skills/import-manuscript/SKILL.md']) {
+    const text = read(doc).replace(/\s+/g, ' ');
+    assert.ok(text.includes(ORDER), `${doc} does not state the order of wiki/log.md`);
+    assert.doesNotMatch(text, /append(ed)? (to |a )?`?(wiki\/)?log\.md|log\.md` is only ever appended|appended, never replaced/, `${doc} still appends to log.md`);
+  }
+  // (5) step 1 runs in full when the check lists files unsorted, not when any file is there
+  const step0 = flat.slice(flat.indexOf('## 0. Orient'), flat.indexOf('## 1. Classify'));
+  assert.doesNotMatch(step0, /has anything besides its `\.dataimago-keep` placeholder\? Then/);
+  assert.ok(step0.includes('`npm run ingest:check` lists files unsorted in `raw/inbox/`? Then step 1 applies in full'), 'step 0 does not decide by the check');
+  // (6) the containment record's form
+  for (const needle of ['kind: ContentManifest', 'containment:', '- raw/private/<file>']) {
+    assert.ok(skill.includes(needle), `the skill does not give the containment form: ${needle}`);
+  }
+});
+
+test('review round 3: a .log or .out never counts as a version 1.0 file, with or without its source beside it', () => {
+  for (const f of ['thesis.log', 'analysis.out', 'missfont.log', 'sub/thesis.log']) {
+    assert.equal(isVersionOneFile(f), false, f);
+    assert.equal(isVersionOneFile(f, () => true), false, `${f}, its source beside it`);
+  }
+  assert.equal(isVersionOneFile('thesis.tex'), true);
+  // a locked folder holding only a log: version 1.0 has not arrived
+  for (const only of ['thesis.log', 'analysis.out']) {
+    const root = repo({ 'raw/manuscript/LOCKED.md': VERSION_ONE['LOCKED.md'], [`raw/manuscript/${only}`]: 'invented\n' });
+    try {
+      const { out } = check(root);
+      assert.ok(out.includes('no file of a dissertation is in it yet'), `${only}: ${out}`);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }
+  // a real source beside its log: the source counts, the log does not
+  const root = repo({ 'raw/manuscript/LOCKED.md': VERSION_ONE['LOCKED.md'], 'raw/manuscript/thesis.tex': VERSION_ONE['thesis.tex'], 'raw/manuscript/thesis.log': '' });
+  try {
+    assert.doesNotMatch(check(root).out, /no file of a dissertation is in it yet/);
+    // the record lists the source alone, and the check agrees with it
+    mkdirSync(join(root, 'raw', 'inventory'), { recursive: true });
+    writeFileSync(join(root, 'raw', ...VERSION_ONE_RECORD.split('/')), '# The files of version 1.0, recorded by /ingest on 2026-12-03\nthesis.tex\n');
+    listInManifest(root, [['raw/inbox/thesis.tex', 'manuscript', 'raw/manuscript/thesis.tex']]);
+    const { status, out } = check(root);
+    assert.equal(status, 0, out);
+    assert.doesNotMatch(out, /raw\/manuscript\/thesis\.log/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+  // a lone log left in the locked folder after the record is not "added to version 1.0"
+  const later = lockedRepo({ 'raw/manuscript/analysis.log': 'invented\n' });
+  try { assert.doesNotMatch(check(later).out, /added after version 1\.0 was recorded/); } finally { rmSync(later, { recursive: true, force: true }); }
+  // and the skill leaves them out of the record in the same words
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  assert.ok(skill.includes('leaving out `LOCKED.md`, `.gitkeep`, build byproducts and every `.log` or `.out`'), 'the record rule does not leave out every .log and .out');
 });

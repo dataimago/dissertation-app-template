@@ -38,13 +38,16 @@ jobs:
       - run: npm install
       - run: npm run typecheck
       - run: npm run lint
-      # Ingestion completeness: every file under raw/ is cited by a wiki page,
-      # listed in raw/MANIFEST.md, or ignored by raw/.ingestignore. Reads file
-      # names only. A REMINDER, not a gate: documents you attached at
-      # dissertation.ai sit in raw/ until your first /ingest, and that must not
-      # turn your first commit red. Un-ingested files show as a warning.
+      # Ingestion completeness (tools/ingest-check.mjs): every file under raw/
+      # is cited by a wiki page, listed in raw/MANIFEST.md, or ignored by
+      # raw/.ingestignore; nothing waits unsorted in raw/inbox/; raw/manuscript/
+      # holds the files of version 1.0 its record lists; and /ingest kept to its
+      # side of wiki/ (or the check says it could not see). Reads file names only.
+      # A REMINDER, not a gate: documents you attached at dissertation.ai sit in
+      # raw/ until your first /ingest, and that must not turn your first commit
+      # red. Any of these shows as a warning; the step's log says which.
       - name: Ingestion completeness (reminder)
-        run: npm run ingest:check || echo "::warning title=Run /ingest::Some files in raw/ are not in your knowledge base yet. Run /ingest (see KNOWLEDGE.md)."
+        run: npm run ingest:check || echo "::warning title=Run /ingest::npm run ingest:check found files in raw/ not in your knowledge base yet, files unsorted in raw/inbox/, raw/manuscript/ differing from the record of version 1.0, or a change in wiki/ where /ingest never writes (or the border in wiki/ could not be checked). This step's log says which; see KNOWLEDGE.md."
 
   # `npm test`: the landing page's link check (src/lib/read-links.ts), the book's
   # home, the orientation hook, and /ingest's by-name rules and completeness

@@ -1,0 +1,1 @@
+Your dataimago-spec.yaml links an R package at a folder other than packages/r-packages/<name>, the one place dissertation.ai links a package, so /ingest does not read it: it reads what is in raw/. To have it read, link the package at packages/r-packages/<name> and set source.rPackage.submodulePath to that folder.

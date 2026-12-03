@@ -9,7 +9,7 @@ repeat them.
 
 ```
 raw/          your sources — the AI reads, never edits
-  inbox/        drop what you brought here; /ingest sorts it and empties it
+  inbox/        drop what you brought here; /ingest sorts it, and what it cannot place waits here for your answer
   manuscript/   your finished dissertation, if you imported one (LOCKED.md = v1.0)
   drafts/       your own writing that is not a finished dissertation: prospectus, chapter drafts, notes
   code/         analysis code you brought that is not an R package (R, Python, Stata, SAS, SPSS …)
@@ -25,7 +25,7 @@ raw/          your sources — the AI reads, never edits
                 version-1.0-files.txt — the files of a finished dissertation
 wiki/         the structured knowledge the AI maintains from raw/ — you own this
   index.md      catalog + status line
-  log.md        what changed, newest first (appended, never replaced)
+  log.md        what changed, newest first: each entry is added at the top, and no entry is ever changed or removed
   overview.md   the project in one page
   glossary.md   your field's terms
   sources/      one page per source: claims, method, key quotes with page refs
@@ -55,8 +55,9 @@ thesis/       your chapters as .qmd (no R package, or an existing one; a referen
   (`.tex`, `.Rnw`, `.docx`; PDF last). `raw/manuscript/` stays authoritative.
   The lock alone is not enough: it follows once `npm run ingest:check` no
   longer prints `no file of a dissertation is in it yet`, or when the
-  dissertation stays in a referenced repository; until then, put the
-  dissertation's files in `raw/inbox/` and run `/ingest` again.
+  dissertation stays in a referenced repository (`node tools/book-home.mjs`
+  prints `home: referenced`); until then, put the dissertation's files in
+  `raw/inbox/` and run `/ingest` again.
 - **Query** — answer from `wiki/` with citations; offer to file the answer in
   `analyses/`.
 - **Write** — ground each claim in a wiki page or source (read `writing/STYLE.md`
@@ -75,7 +76,7 @@ title: …
 type: source | theory | method | finding | argument | analysis | connection | overview | glossary | log
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
-sources: [raw/research/rubin-1976.pdf]     # raw/ paths this page rests on, wiki pages, or a path node tools/ingest-sources.mjs lists (packages/r-packages/…, wiki/generated/…)
+sources: [raw/research/rubin-1976.pdf]     # raw/ paths this page rests on, wiki pages, a path node tools/ingest-sources.mjs lists (packages/r-packages/…, wiki/generated/…), or dataimago-spec.yaml for your interview answers; never an empty list
 tags: [..]
 curated: false                              # set true once you have edited it — /ingest then never overwrites it
 generator: dissertation-app-template/ingest # on seeded pages only
@@ -88,25 +89,26 @@ machine-checkable: a page without it is a guess.
 
 ## Rules
 
-- You own `wiki/`; you never modify `raw/`. The one exception is `/ingest`'s
-  first classification pass, which *moves* files out of `raw/inbox/` into their
-  category — it never edits their contents. (After your yes it also moves a file
-  that was added to `raw/manuscript/` after version 1.0 was recorded out to the
-  folder it belongs in. And after your yes it puts back a version 1.0 file that is
-  missing from `raw/manuscript/`, with `git restore --source=<commit> --worktree
-  -- "raw/manuscript/<file>"`, as git has it, byte for byte: that is not a rewrite
-  of the manuscript, and the AI will never commit it for you.)
-  `/ingest` also keeps its own records under `raw/`, which are not your files:
-  `raw/MANIFEST.md` and the files of `raw/inventory/`, among them
-  `raw/inventory/package-proposals.md`, where it writes each proposal from your
-  R package and your answer to it. Beyond those records and the moves above, it
-  creates or changes no other file under `raw/`.
+- You own `wiki/`; you never modify `raw/`. The skills make these writes under `raw/`, each only when it says, and no others:
+
+  1. `/ingest` moves each file out of `raw/inbox/` into its category, on each run (creating a category folder an older repository lacks). It never edits a file's contents.
+  2. `/ingest` keeps its own records, which are not the author's files, on each run: `raw/MANIFEST.md`, `raw/inventory/corpus-inventory.yaml` and `raw/inventory/package-proposals.md` (each proposal from the R package and the author's answer to it); and it moves an earlier stand-alone run's three files, unedited, to `raw/inventory/stand-alone/`.
+  3. `/ingest` writes `raw/inventory/version-1.0-files.txt`, the record of version 1.0, once: when it has filed a finished dissertation in `raw/manuscript/`, or with no file lines when `node tools/book-home.mjs` prints `home: referenced`. In a repository set up before that record existed, it writes it only after the author has seen the list and said yes.
+  4. After the author's yes, `/ingest` moves a file that was added to `raw/manuscript/` after version 1.0 was recorded out to the folder it belongs in.
+  5. After the author's yes, `/ingest` puts back a version 1.0 file that is missing from `raw/manuscript/`, with `git restore --source=<commit> --worktree -- "raw/manuscript/<file>"`, as git has it, byte for byte. That is not a rewrite of the manuscript, and the AI never commits or stages it.
+  6. When the author says, in their own words, that a named file belonged to version 1.0 and was left out, `/ingest` moves that file into `raw/manuscript/` after their yes and appends two lines to the record: `# added <date>: <path> ("<their words>")` and the file's path.
+  7. When the author says they meant to remove a version 1.0 file that is missing, `/ingest` replaces its line in the record with `# removed <date>: <path> ("<their words>")`.
+  8. `/import-manuscript` appends one sentence to `raw/manuscript/LOCKED.md` naming the working copy it made.
+
+  Beyond these, a skill creates or changes no other file under `raw/`.
 - **Evidence or silence.** A claim you cannot cite to a `raw/` path (and, where
   it matters, a line or page) does not go in the wiki; open a gap instead. A
   page you accepted from your R package may also cite a path that
   `node tools/ingest-sources.mjs` lists: a file of the package or a page under
   `wiki/generated/`. Such a page says what the package's documentation says,
-  never your argument, findings or contribution.
+  never your argument, findings or contribution. What you answered at the
+  interview (the working title, the research question) may be cited as
+  `dataimago-spec.yaml`: it is your word, not evidence about your sources.
 - Never open `raw/private/` (the harness is denied from it) and never read a
   data file beyond its header row.
 - If `raw/manuscript/LOCKED.md` exists it governs: the manuscript is authoritative
@@ -118,7 +120,7 @@ machine-checkable: a page without it is a guess.
   `wiki/generated/` and never edits a page whose `generator:` is not its own
   (`dissertation-app-template/ingest`); `npm run ingest:check` says so if one
   was changed. This is a rule of this manual, not a field of
-  your spec. `log.md` is only ever appended.
+  your spec. `log.md` is newest first: each entry is added at the top, and no entry is ever changed or removed.
 
 ## The site's look
 

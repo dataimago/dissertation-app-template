@@ -72,6 +72,7 @@ test('the landing page: bookHome answers every row', () => {
           pathInRepo: expect.home === 'package' ? 'ui/www' : 'thesis',
           packageFolder: expect.packageFolder ?? null,
           linkedPackage: expect.linkedPackage ?? null,
+          linkedElsewhere: expect.linkedElsewhere ?? false,
         },
         name,
       );

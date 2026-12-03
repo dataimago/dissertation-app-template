@@ -29,8 +29,12 @@ Nothing in `raw/inbox/` is read by anything until you run `/ingest`. When
 If `/ingest` could not tell what a file is, it leaves the file here and asks
 you about it in its report. `npm run ingest:check` lists every file still in
 the inbox and stays red until each has a place, so nothing waits here
-unnoticed. Two things may stay: build leftovers (`.aux`, `.log`, `.DS_Store`
-…) and a file too large for git, which `raw/MANIFEST.md` records as such.
+unnoticed. Two things may stay: build leftovers (`.aux`, `.DS_Store` …) and a
+file too large for git, which `raw/MANIFEST.md` records as such. A `.log` or
+`.out` is a build leftover only when a `.tex`, `.Rnw` or `.qmd` of the same
+name is beside it in its folder, or was moved out of that folder by `/ingest`.
+Any other `.log` or `.out` (a Stata or SAS log) is your material: it stays
+listed until `/ingest` gives it a place or you answer its question.
 
 **No repository yet?** The same instructions work as a stand-alone prompt in
 any capable AI session over the folder on your own machine:

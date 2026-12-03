@@ -1,0 +1,1 @@
+This is not a git repository, so changes under wiki/generated/ and to pages of another generator cannot be seen here.
