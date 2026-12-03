@@ -152,7 +152,7 @@ if (!border.checked) {
 }
 if (border.violations.length) {
   console.log(`changed where /ingest never writes since the last commit (${GENERATED}/ is dataimago::ai()'s, and a page whose generator: is not /ingest's own is not /ingest's to edit).`);
-  console.log(`If dataimago::ai() or you made a change, it stands: commit it. If /ingest made it, put back that one path with the command under it (it touches nothing else):`);
+  console.log(`If dataimago::ai() or you made a change, it stands: commit it yourself. If /ingest made it, the command under each path puts back that one path and touches nothing else. These commands are for you, the author, to run: /ingest does not run them.`);
   for (const v of border.violations) console.log(`  ${v.path} (${v.why})\n    put back: ${v.fix}`);
 }
 if (unaccepted.length) {

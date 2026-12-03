@@ -270,33 +270,45 @@ Only when step 0's `node tools/ingest-sources.mjs` listed files under
 write**:
 
 1. Write `raw/inventory/package-proposals.md`: a table with the columns
-   `Id | Proposal | Rests on | Status`, one row per proposal. On a re-run,
-   keep every row already there with its status, and write `proposed` only
-   for a new row: the record is the author's answers, and `/ingest` never
-   changes an `accepted` or `refused` status without the author saying so in
-   this session. A proposal is a page on the author's side of `wiki/` (a
-   `sources/` page for a file of the package, a `methods/` page for what a
-   documented function computes, or a `[[link]]` from one of your pages to a
-   page under `wiki/generated/`), or a bibliography entry (the package's own
-   citation, from `inst/CITATION` or `DESCRIPTION`, or an entry of a
-   vignette's `.bib`). The `Proposal` cell is the page's path
-   (`wiki/methods/fit-model.md`) or the entry's key; `Rests on` names the
-   files. A page states what the package's documentation says. It never
-   states the author's argument, findings or contribution: no `arguments/`,
-   `findings/` or `overview.md` text comes from the package. A page under
-   `wiki/generated/` worth keeping is proposed as a copy on the author's side
-   with your own frontmatter, never edited where it is.
+   `Id | Proposal | Rests on | Status`, one row per proposal. On a re-run, keep
+   every row already there with its status, and write `proposed` only for a
+   new row: the record is the author's answers, and `/ingest` never changes an
+   `accepted` or `refused` status without the author saying so in this
+   session. A proposal is a page on the author's side of `wiki/` (a `sources/`
+   page for a file of the package, a `methods/` page for what a documented
+   function computes, or a `[[link]]` from one of your pages to a page under
+   `wiki/generated/`), or a bibliography entry (the package's own citation,
+   from `inst/CITATION` or `DESCRIPTION`, or an entry of a vignette's `.bib`).
+   The `Proposal` cell is the page's path (`wiki/methods/fit-model.md`) or the
+   entry's key; `Rests on` names the files. For a link, the `Proposal` cell is
+   the path of your page that would carry it (a link is proposed as a row of
+   its own, and `Rests on` names the page under `wiki/generated/` it links
+   to). For a bibliography entry, the key is the one its file gives (a
+   vignette's `.bib` key, a key in `inst/CITATION`); when `inst/CITATION` or
+   `DESCRIPTION` gives none, propose the key `R-<Package>` (the `Package:`
+   field of `DESCRIPTION`, as `knitr::write_bib` names a package's entry), and
+   the author may change it: the row records the key they chose. A page states
+   what the package's documentation says. It never states the author's
+   argument, findings or contribution: no `arguments/`, `findings/` or
+   `overview.md` text comes from the package. A page under `wiki/generated/`
+   worth keeping is proposed as a copy on the author's side with your own
+   frontmatter, never edited where it is.
 2. Ask the author **one by one**: show each proposal (the text you would
-   write, and what it rests on) and ask accept or refuse. Record each answer
-   in its row: `accepted <date>` or `refused <date>`. A proposal not yet
-   answered stays `proposed`.
+   write, and what it rests on) and ask accept or refuse. For a bibliography
+   proposal, show the one BibTeX entry it would add (built as "Add my
+   references to the thesis" in `AGENTS.md` says), whole, with its key. Record
+   each answer in its row: `accepted <date>` or `refused <date>`. A proposal
+   not yet answered stays `proposed`.
 3. Write only what was accepted: each accepted page, outside
    `wiki/generated/`, with `generator: dissertation-app-template/ingest` and
    `sources:` naming the files it rests on. You write no bibliography entry:
    an accepted one is listed in the report, and when the author asks "Add my
-   references to the thesis", that request (`AGENTS.md`) reads the
-   `accepted` rows of this record and proposes the `references.bib` edit, by
-   the same key rules as a `.bib` in `raw/research/`.
+   references to the thesis", that request (`AGENTS.md`) reads the `accepted`
+   rows of this record and proposes the `references.bib` edit, by the same key
+   rules as a `.bib` in `raw/research/`. Only an `accepted` row whose
+   `Proposal` is a citation key is a bibliography entry; a row whose
+   `Proposal` is a `wiki/` path is a page and is left out of "Add my
+   references to the thesis".
 4. A re-run never proposes a refused row again unless a file it rests on has
    changed; then it is asked again as a new row, `proposed`, and the refused
    row stays as it was.
@@ -305,7 +317,12 @@ write**:
 under `wiki/generated/` since the last commit, a changed page whose
 `generator:` is not `dissertation-app-template/ingest`, and a page of yours
 that rests on the package or `wiki/generated/` with no `accepted` row in
-`raw/inventory/package-proposals.md`.
+`raw/inventory/package-proposals.md`. A red border result is reported to the
+author, never cleared by you: put the paths it names and the one-path command
+it prints under each in the report. Those commands are the author's. You never
+run `git add`, `git commit`, `git restore`, `git rm` or `git clean` yourself
+for this, and none of them runs before the author's explicit yes in this
+session.
 
 ## 4. Synthesis
 

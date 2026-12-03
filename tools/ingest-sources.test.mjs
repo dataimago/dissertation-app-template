@@ -498,6 +498,37 @@ test('review round 2: an accepted citation becomes one BibTeX entry under its Pr
   assert.match(knowledge, /sources: \[raw\/research\/rubin-1976\.pdf\] # raw\/ paths[^\n]*packages\/r-packages\//);
 });
 
+test('review round 3: the border\'s commands are the author\'s to run, and the skill never runs them or clears a red result itself', () => {
+  withRoot(committed(SPECS.linked, BEFORE), (root) => {
+    put(root, { [`${GENERATED}/janepkg/overview.md`]: seeded('rewritten') });
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.match(out, /for you, the author, to run/);
+    assert.match(out, /\/ingest does not run them/);
+    assert.equal(remedies(out).length, 1);
+  });
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  assert.match(skill, /never run `git add`, `git commit`, `git restore`, `git rm` or `git clean` yourself/);
+  assert.match(skill, /explicit yes/);
+  assert.match(skill, /A red border result is reported to the author, never cleared by you/);
+});
+
+test('review round 3: one rule for which accepted rows are bibliography entries, in the skill and in AGENTS.md', () => {
+  const RULE = 'Only an `accepted` row whose `Proposal` is a citation key is a bibliography entry; a row whose `Proposal` is a `wiki/` path is a page and is left out of "Add my references to the thesis".';
+  for (const path of ['.claude/skills/ingest/SKILL.md', 'AGENTS.md']) {
+    assert.ok(read(path).replace(/\s+/g, ' ').includes(RULE), `${path} does not state the rule`);
+  }
+  const skill = read('.claude/skills/ingest/SKILL.md');
+  const step = skill.slice(skill.indexOf('### From the R package'), skill.indexOf('## 4. Synthesis')).replace(/\s+/g, ' ');
+  // what the author sees for a bibliography proposal
+  assert.match(step, /For a bibliography proposal, show the one BibTeX entry it would add/);
+  // the key when inst\/CITATION or DESCRIPTION gives none
+  assert.match(step, /propose the key `R-<Package>`/);
+  assert.match(step, /the author may change it/);
+  // a link: which page's path the Proposal cell records
+  assert.match(step, /For a link, the `Proposal` cell is the path of your page that would carry it/);
+});
+
 test('the manuals agree: KNOWLEDGE.md and AGENTS.md place the generator\'s folder and the linked package line', () => {
   const knowledge = read('KNOWLEDGE.md');
   assert.ok(knowledge.includes('generated/'), 'KNOWLEDGE.md\'s layout has no generated/');
