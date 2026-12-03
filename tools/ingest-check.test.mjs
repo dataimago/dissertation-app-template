@@ -588,10 +588,66 @@ test('once /ingest has moved the source out of the inbox, the .log it left besid
   try {
     mkdirSync(join(root, 'raw', 'drafts'), { recursive: true });
     renameSync(join(root, 'raw', 'inbox', 'thesis.tex'), join(root, 'raw', 'drafts', 'thesis.tex'));
-    listInManifest(root, [['thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
+    // the manifest's Item cell says where the source was in the inbox: that pairs the log with it
+    listInManifest(root, [['raw/inbox/thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
     const { status, out } = check(root);
     assert.equal(status, 0, out);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('review round 1: a source of the same name elsewhere in raw/ does not make an inbox .log a byproduct', () => {
+  // a locked dissertation's thesis.tex, and a draft's chapter1.tex, never moved from the inbox
+  const root = lockedRepo({ 'raw/drafts/chapter1.tex': '% invented\n', ...prefixed('raw/inbox/', { 'thesis.log': 'invented Stata log\n', 'chapter1.out': 'invented\n' }) });
+  try {
+    listInManifest(root, [['chapter1.tex', 'drafts', 'raw/drafts/chapter1.tex']]);
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.ok(out.includes('raw/inbox/thesis.log'), out);
+    assert.ok(out.includes('raw/inbox/chapter1.out'), out);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+  // moved from beside it, but the manifest does not say it came from there: still unsorted
+  const moved = repo(prefixed('raw/inbox/', { 'sub/thesis.tex': '% invented\n', 'sub/thesis.log': '' }));
+  try {
+    mkdirSync(join(moved, 'raw', 'drafts'), { recursive: true });
+    renameSync(join(moved, 'raw', 'inbox', 'sub', 'thesis.tex'), join(moved, 'raw', 'drafts', 'thesis.tex'));
+    listInManifest(moved, [['raw/inbox/thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
+    assert.equal(check(moved).status, 1, 'a row for raw/inbox/thesis.tex does not pair raw/inbox/sub/thesis.log');
+    listInManifest(moved, [['raw/inbox/sub/thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
+    assert.equal(check(moved).status, 0, check(moved).out);
+  } finally { rmSync(moved, { recursive: true, force: true }); }
+});
+
+test('review round 1: a .log or .out the author keeps is tracked by git and counted by the check; a build log is neither', () => {
+  const root = repo({ 'raw/code/analysis.log': 'invented Stata log\n', 'raw/code/model.out': 'invented\n', 'raw/drafts/thesis.tex': '% invented\n', 'raw/drafts/thesis.log': '' });
+  try {
+    listInManifest(root, [['thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.match(out, /un-ingested:[\s\S]*raw\/code\/analysis\.log/);
+    assert.match(out, /raw\/code\/model\.out/);
+    assert.doesNotMatch(out, /raw\/drafts\/thesis\.log/);
+    listInManifest(root, [['analysis.log', 'code', 'raw/code/analysis.log'], ['model.out', 'code', 'raw/code/model.out']]);
+    assert.equal(check(root).status, 0, check(root).out);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+  // git: a log filed under raw/ is not ignored; one still in the inbox is
+  const g = mkdtempSync(join(tmpdir(), 'ingest-gitignore-'));
+  try {
+    cpSync(join(REPO, '.gitignore'), join(g, '.gitignore'));
+    spawnSync('git', ['init', '-q'], { cwd: g });
+    const ignored = (rel) => spawnSync('git', ['check-ignore', '-q', rel], { cwd: g }).status === 0;
+    assert.equal(ignored('raw/code/analysis.log'), false, 'git ignores a log filed in raw/code/');
+    assert.equal(ignored('raw/inbox/analysis.log'), true, 'git no longer ignores the inbox');
+    assert.equal(ignored('npm-debug.log'), true, 'git no longer ignores a log outside raw/');
+  } finally { rmSync(g, { recursive: true, force: true }); }
+  const ignoreLines = read('raw/.ingestignore').split('\n').map((l) => l.trim());
+  assert.ok(!ignoreLines.includes('**/*.log') && !ignoreLines.includes('**/*.out'), 'raw/.ingestignore still hides every .log or .out');
+});
+
+test('review round 1: INBOX.md, the skill and the manifest say the same about a .log left behind', () => {
+  const inbox = read('raw/INBOX.md').replace(/\s+/g, ' ');
+  assert.ok(inbox.includes('or was moved out of that folder by `/ingest`'), 'INBOX.md does not state the moved-source case');
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  assert.ok(skill.includes('The Item cell of a file from the inbox is its path there, `raw/inbox/<its path>`'), 'the skill does not say how the manifest records where a file was');
 });
 
 test('a manifest row "no: byproduct" excuses nothing: only a byproduct by the rule, or a file too large, stays in the inbox', () => {
@@ -607,7 +663,7 @@ test('a manifest row "no: byproduct" excuses nothing: only a byproduct by the ru
   // and the skill says the same: a manifest row lets only a file too large stay
   const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
   assert.ok(skill.includes('`.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd'), 'the byproduct row does not say when a .log is one');
-  assert.ok(read('raw/INBOX.md').replace(/\s+/g, ' ').includes('a `.log` beside the `.tex` it came from'), 'INBOX.md does not say when a .log may stay');
+  assert.ok(read('raw/INBOX.md').replace(/\s+/g, ' ').includes('A `.log` or `.out` is a build leftover only when a `.tex`, `.Rnw` or `.qmd` of the same name is beside it'), 'INBOX.md does not say when a .log may stay');
 });
 
 test("the layout lines and CI's warning say what the check does: the inbox is not always emptied, and every red case is named", () => {

@@ -14,7 +14,8 @@
 //    something waits. Three things may stay: the placeholder (.dataimago-keep,
 //    .gitkeep), build byproducts (the fixed rule in tools/ingest-classes.mjs:
 //    a .log or .out only beside a .tex, .Rnw or .qmd of the same stem, or
-//    after /ingest moved that source out of the inbox), and a file whose
+//    after /ingest moved that source out of the same inbox folder, as the
+//    source's manifest Item cell says), and a file whose
 //    MANIFEST.md row says it is at raw/inbox/… and `no: too large`. A row
 //    saying `no: byproduct` excuses nothing the rule does not.
 // 3. If the files of version 1.0 are recorded (raw/inventory/version-1.0-files.txt,
@@ -35,7 +36,7 @@
 // Exit 1 on any of them, so the author (and CI, as a reminder) can see it.
 import fs from 'node:fs';
 import path from 'node:path';
-import { BUILD_SOURCES, VERSION_ONE_RECORD, isVersionOneFile, placeFor, sourceBeside } from './ingest-classes.mjs';
+import { VERSION_ONE_RECORD, isVersionOneFile, placeFor, sourceBeside } from './ingest-classes.mjs';
 import { GENERATED, PROPOSALS, borderChanges, sourcesOf, unacceptedPages } from './ingest-border.mjs';
 
 const root = process.cwd();
@@ -60,29 +61,6 @@ const ignored = (rel) => ignore.some(re => re.test(rel));
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 const allFiles = walk(rawDir).map(f => path.relative(rawDir, f).split(path.sep).join('/'));
 const inInbox = (rel) => rel.startsWith('inbox/');
-// A .log or .out in the inbox is build output when its source is beside it, or
-// was: /ingest moves the source to its category and leaves the .log behind, so
-// a source of the same name anywhere outside the inbox counts too.
-const besideInRaw = sourceBeside(allFiles);
-const baseStem = (rel) => path.posix.basename(rel).replace(/\.[^.]+$/, '');
-const movedSources = new Set(allFiles.filter((rel) => !inInbox(rel) && !rel.startsWith('private/') && BUILD_SOURCES.some((e) => rel.toLowerCase().endsWith(e.toLowerCase()))).map(baseStem));
-const hasSource = (rel) => besideInRaw(rel) || (inInbox(rel) && movedSources.has(baseStem(rel)));
-const byproduct = (rel) => placeFor(rel, {}, hasSource)?.class === 'byproduct';
-const placeholder = (rel) => ['.dataimago-keep', '.gitkeep'].includes(path.basename(rel));
-// The ignore list decides for every folder but the inbox. In the inbox only
-// the placeholder and build byproducts are skipped, by rules the author's
-// list cannot widen: repositories made before this check looked at the inbox
-// carry `inbox/**`, and no line, that one or any other, may hide it.
-const rawFiles = allFiles.filter(rel => inInbox(rel) ? !placeholder(rel) && !byproduct(rel) : !ignored(rel));
-
-const cited = new Set();
-const wikiDir = path.join(root, 'wiki');
-if (fs.existsSync(wikiDir)) {
-  // A link is never opened: it may point into raw/private/.
-  for (const f of walk(wikiDir).filter(f => /\.(md|qmd)$/.test(f) && !fs.lstatSync(f).isSymbolicLink())) {
-    for (const v of sourcesOf(fs.readFileSync(f, 'utf8'))) if (v.startsWith('raw/')) cited.add(v.slice(4));
-  }
-}
 const manifest = fs.existsSync(path.join(rawDir, 'MANIFEST.md')) ? fs.readFileSync(path.join(rawDir, 'MANIFEST.md'), 'utf8') : '';
 const manifestRows = manifest.split('\n').filter(l => l.trim().startsWith('|'));
 // A table cell holding exactly this path, with or without backticks.
@@ -92,6 +70,31 @@ const cells = new Set(manifestRows.flatMap(cellsOf));
 // Folders below a category (raw/<category>/<folder>/…), each ending in a slash.
 const folderCells = [...cells].filter(c => /^raw\/[^/]+\/.+\/$/.test(c));
 const listed = (rel) => cells.has('raw/' + rel) || folderCells.some(folder => ('raw/' + rel).startsWith(folder));
+// A .log or .out is build output when its source (a .tex, .Rnw or .qmd of
+// the same stem) is beside it. In the inbox it may also be one whose source
+// /ingest moved out: the manifest's Item cell for that source is its old path
+// there, raw/inbox/<folder>/<stem>.<ext>, and only that exact path pairs them.
+const besideInRaw = sourceBeside(allFiles);
+const movedFromInbox = sourceBeside([...cells].filter((c) => c.startsWith('raw/inbox/')).map((c) => c.slice('raw/'.length)));
+const hasSource = (rel) => besideInRaw(rel) || (inInbox(rel) && movedFromInbox(rel));
+const byproduct = (rel) => placeFor(rel, {}, hasSource)?.class === 'byproduct';
+const placeholder = (rel) => ['.dataimago-keep', '.gitkeep'].includes(path.basename(rel));
+// The ignore list decides for every folder but the inbox. In the inbox only
+// the placeholder and build byproducts are skipped, by rules the author's
+// list cannot widen: repositories made before this check looked at the inbox
+// carry `inbox/**`, and no line, that one or any other, may hide it. Build
+// byproducts are skipped everywhere by the same rule, so a .log beside its
+// source needs no ignore line and a Stata log with none is counted.
+const rawFiles = allFiles.filter(rel => inInbox(rel) ? !placeholder(rel) && !byproduct(rel) : !ignored(rel) && !byproduct(rel));
+
+const cited = new Set();
+const wikiDir = path.join(root, 'wiki');
+if (fs.existsSync(wikiDir)) {
+  // A link is never opened: it may point into raw/private/.
+  for (const f of walk(wikiDir).filter(f => /\.(md|qmd)$/.test(f) && !fs.lstatSync(f).isSymbolicLink())) {
+    for (const v of sourcesOf(fs.readFileSync(f, 'utf8'))) if (v.startsWith('raw/')) cited.add(v.slice(4));
+  }
+}
 // Only a file too large for git may stay with a row: a byproduct stays by the
 // rule above, and a row calling some other file a byproduct excuses nothing.
 const leftOnPurpose = (rel) => manifestRows.some(row => hasCell(row, 'raw/' + rel) && /\|\s*no: too large\s*\|/.test(row));

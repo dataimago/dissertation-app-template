@@ -1,6 +1,9 @@
 # Logs
 logs
 *.log
+# ...but not under raw/: a .log there may be the author's (a Stata or SAS log),
+# filed by /ingest and committed by the author. raw/inbox/ is still ignored below.
+!raw/**/*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

@@ -107,7 +107,7 @@ then a light look at text files and **only the header row** of tabular ones:
 | `thesis-formatting` | institutional formatting guidelines, sample front matter; a class or style file (`.cls`, `.sty`) that is not part of a finished dissertation being brought in | `raw/thesis-formatting/` |
 | `data` | `.csv`, `.tsv`, `.xlsx`, `.rds`, `.rda`, `.parquet`, `.sav`, `.dta`, `.sas7bdat`, `.json` data dumps | `raw/data/` — listed and characterised (rows unknown, columns from the header), never opened further |
 | `private` | any file whose **name or header row** suggests personal identifiers — name, address, email, phone, SSN, student id, DOB, IP — and anything the author flags | `raw/private/` (gitignored) |
-| `byproduct` | `.aux`, `.bbl`, `.blg`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store`; `.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd (in `raw/inbox/`, also once that file has been moved out of it): a Stata or SAS log, or a program's `.out`, with no such file is not a byproduct, and goes by the rows above or is `unknown` | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there) |
+| `byproduct` | `.aux`, `.bbl`, `.blg`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store`; `.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd (in `raw/inbox/`, also once you have moved that file out of the same inbox folder, as its manifest row's Item cell records): a Stata or SAS log, or a program's `.out`, with no such file is not a byproduct, and goes by the rows above or is `unknown` | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there; git does not ignore a `.log` under a category folder, because an author's log there is theirs, so a build log beside its source there is the author's to leave out of their commit) |
 | `unknown` | anything else | ask the author in the report; leave in `raw/inbox/`, where `npm run ingest:check` keeps it listed until it has a place (step 6) |
 
 A real R package (a folder holding a `DESCRIPTION`) is not copied into
@@ -239,7 +239,9 @@ stays red and the report says why.
 
 Then write **`raw/MANIFEST.md`**: the table from its template, one row per
 item as the author brought it — class, new location, kept in git (yes / no:
-private / no: byproduct / no: too large), why. A file left in the inbox for
+private / no: byproduct / no: too large), why. The Item cell of a file from the inbox is its path there, `raw/inbox/<its path>`, alone in its
+cell: that is how the check knows a `.log` or `.out` left in the inbox had its
+source beside it before you moved the source. A file left in the inbox for
 the author's answer gets a row too: class `unknown`, its location
 `raw/inbox/<its path>`, kept in git `no: waiting for your answer`, and the
 question as the why; that row does not make the check pass. Write the new location as the
