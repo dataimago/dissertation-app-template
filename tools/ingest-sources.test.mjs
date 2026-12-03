@@ -1,0 +1,402 @@
+// Run: npm test. What /ingest may read beyond raw/, and the border it keeps.
+//
+//   node tools/ingest-sources.mjs   lists what /ingest reads from the author's
+//                                    R package and from wiki/generated/ (the
+//                                    pages dataimago::ai() writes), or says
+//                                    plainly that there is none
+//   npm run ingest:check            refuses a result that wrote under
+//                                    wiki/generated/, changed a page whose
+//                                    generator: is not /ingest's own, or wrote
+//                                    a page from the package without the
+//                                    author's yes
+//
+// Every case builds a throwaway repository in the system temp folder from a
+// SYNTHETIC package and a synthetic wiki/generated/<package>/: invented names,
+// invented text, nothing from a real author. Nothing touches the network.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spec } from './book-home.fixtures.mjs';
+import { GENERATED, INGEST_GENERATOR, PROPOSALS, generatorOf } from './ingest-border.mjs';
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (rel) => readFileSync(join(REPO, rel), 'utf8');
+const copy = (name) => read(`src/copy/${name}`).trim();
+
+const PKG = 'packages/r-packages/janepkg';
+
+// ── The synthetic package ───────────────────────────────────────────────────
+const PACKAGE = {
+  DESCRIPTION: 'Package: janepkg\nTitle: Invented Tools for a Test\nVersion: 0.1.0\nDescription: Nothing real.\n',
+  NAMESPACE: 'export(fit_model)\n',
+  'README.md': '# janepkg\n\nAn invented package.\n',
+  'R/fit.R': "#' Fit an invented model\n#' @param x numbers\n#' @export\nfit_model <- function(x) mean(x)\n",
+  'R/util.R': 'helper <- function(x) x\n',
+  'man/fit_model.Rd': '\\name{fit_model}\n\\title{Fit an invented model}\n',
+  'vignettes/intro.Rmd': '---\ntitle: An invented vignette\n---\nText.\n',
+  'vignettes/refs.bib': '@misc{invented2026, title = {An invented entry}, year = {2026}}\n',
+  'inst/CITATION': 'bibentry("Manual", title = "janepkg: invented", year = "2026")\n',
+  'data/survey.rda': 'not data, a placeholder\n',
+  'inst/extdata/people.csv': 'name,address\n',
+  'ui/www/_quarto.yml': 'project:\n  type: book\n',
+};
+// What /ingest reads from it: never NAMESPACE, R/ (when man/ documents it),
+// data/, inst/extdata/ or the book in ui/www/.
+const READ_FROM_PACKAGE = ['DESCRIPTION', 'README.md', 'inst/CITATION', 'man/fit_model.Rd', 'vignettes/intro.Rmd', 'vignettes/refs.bib'];
+
+// ── The synthetic generator's pages ─────────────────────────────────────────
+const seeded = (title, generator = 'dataimago-rpkg') => `---\ntitle: ${title}\ncurated: false\ngenerator: ${generator}\ngenerator_version: 0.9.0\n---\n\nInvented page.\n`;
+const GENERATED_PAGES = {
+  [`${GENERATED}/janepkg/index.md`]: seeded('janepkg index'),
+  [`${GENERATED}/janepkg/overview.md`]: seeded('janepkg overview'),
+  [`${GENERATED}/janepkg/sources/fit-model.md`]: seeded('fit_model'),
+};
+// Pages outside wiki/generated/: one of another generator, one of a generator
+// nobody here knows, one of /ingest itself, one of the author (no generator).
+const WIKI = {
+  'wiki/notes/rpkg-summary.md': seeded('An rpkg page left at the root'),
+  'wiki/notes/other-tool.md': seeded('Another tool', 'some-other-tool'),
+  'wiki/sources/prospectus.md': seeded('The prospectus', INGEST_GENERATOR),
+  'wiki/arguments/my-claim.md': '---\ntitle: My claim\ncurated: true\n---\n\nThe author wrote this.\n',
+};
+
+const SPECS = {
+  // An existing package the author linked: the Package-first door.
+  linked: spec(['case: extension', 'rPackage:', '  name: janepkg', `  submodulePath: ${PKG}`, 'referencedRepo: null', 'quartoHome:', '  repo: app', '  path: thesis']),
+  // The new R package dissertation.ai made; the book is in it.
+  newPackage: spec(['case: retrofit', 'rPackage:', '  name: janepkg', `  submodulePath: ${PKG}`, 'referencedRepo: null', 'quartoHome:', '  repo: package', '  path: ui/www']),
+  none: spec(['case: no-r', 'rPackage: null', 'referencedRepo: null', 'quartoHome:', '  repo: app', '  path: thesis']),
+  // A spec book-home.mjs refuses.
+  old: spec(['case: no-r', 'rPackage: null']),
+};
+
+const TOOLS = ['tools/ingest-sources.mjs', 'tools/ingest-border.mjs', 'tools/book-home.mjs', 'tools/ingest-check.mjs', 'tools/ingest-classes.mjs'];
+const TEMPLATE = ['raw/.ingestignore', 'raw/README.md', 'raw/INBOX.md', 'raw/PRIVATE.md', 'raw/MANIFEST.md', 'raw/inbox/.dataimago-keep'];
+
+/** A throwaway repository with the tools, the copy, a spec and `files`. */
+function repo(specText, files = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'ingest-sources-'));
+  for (const f of [...TOOLS, ...TEMPLATE, ...readdirSync(join(REPO, 'src', 'copy')).map((n) => `src/copy/${n}`)]) {
+    mkdirSync(dirname(join(root, f)), { recursive: true });
+    cpSync(join(REPO, f), join(root, f));
+  }
+  if (specText !== null) writeFileSync(join(root, 'dataimago-spec.yaml'), specText);
+  put(root, files);
+  return root;
+}
+function put(root, files) {
+  for (const [rel, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, rel)), { recursive: true });
+    writeFileSync(join(root, rel), text);
+  }
+}
+const inPackage = (files) => Object.fromEntries(Object.entries(files).map(([k, v]) => [`${PKG}/${k}`, v]));
+const run = (root, tool) => {
+  const r = spawnSync(process.execPath, [tool], { cwd: root, encoding: 'utf8' });
+  return { status: r.status, out: r.stdout, err: r.stderr };
+};
+const sources = (root) => run(root, 'tools/ingest-sources.mjs');
+const check = (root) => run(root, 'tools/ingest-check.mjs');
+const git = (root, ...args) => {
+  const r = spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd: root, encoding: 'utf8' });
+  assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+  return r.stdout;
+};
+/** A repository with a first commit, as an author's clone has. */
+function committed(specText, files) {
+  const root = repo(specText, files);
+  git(root, 'init', '-q');
+  git(root, 'add', '.');
+  git(root, 'commit', '-q', '-m', 'the state before /ingest');
+  return root;
+}
+/** Every file under `dir` with a hash of its bytes, sorted by path. */
+function snapshot(dir) {
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+  return walk(dir).sort().map((f) => [f.slice(dir.length + 1), createHash('sha256').update(readFileSync(f)).digest('hex')]);
+}
+const withRoot = (root, body) => {
+  try { body(root); } finally { rmSync(root, { recursive: true, force: true }); }
+};
+
+const packageBlock = (folder, files) => [`package: ${folder} (read in place; /ingest never changes it)`, ...files.map((f) => `  ${folder}/${f}`)];
+const GENERATED_BLOCK = [
+  `generated: ${GENERATED}/ (dataimago::ai()'s pages: read them and propose around them; /ingest never writes there)`,
+  ...Object.keys(GENERATED_PAGES).sort().map((f) => `  ${f}`),
+];
+const NOT_YOURS = [
+  'not yours to edit: wiki/notes/other-tool.md (generator: some-other-tool)',
+  'not yours to edit: wiki/notes/rpkg-summary.md (generator: dataimago-rpkg)',
+];
+const lines = (out) => out.trimEnd().split('\n');
+
+// ── (a) What /ingest reads ──────────────────────────────────────────────────
+
+test('a linked package, no generated folder: the package files are listed, and the missing folder is said plainly', () => {
+  withRoot(repo(SPECS.linked, inPackage(PACKAGE)), (root) => {
+    const { status, out, err } = sources(root);
+    assert.equal(err, '');
+    assert.equal(status, 0);
+    assert.deepEqual(lines(out), [...packageBlock(PKG, READ_FROM_PACKAGE), `generated: none: ${copy('ingest-no-generated-pages.txt')}`]);
+  });
+});
+
+test('a linked package and a generated folder: both are listed, and pages of another generator are named as not /ingest\'s', () => {
+  withRoot(repo(SPECS.linked, { ...inPackage(PACKAGE), ...GENERATED_PAGES, ...WIKI }), (root) => {
+    const { status, out } = sources(root);
+    assert.equal(status, 0);
+    assert.deepEqual(lines(out), [...packageBlock(PKG, READ_FROM_PACKAGE), ...GENERATED_BLOCK, ...NOT_YOURS]);
+    // /ingest's own page and the author's page are not on the list
+    assert.doesNotMatch(out, /prospectus|my-claim/);
+  });
+});
+
+test('no linked package: said plainly, and a generated folder is still listed', () => {
+  withRoot(repo(SPECS.none, GENERATED_PAGES), (root) => {
+    assert.deepEqual(lines(sources(root).out), [`package: none: ${copy('ingest-no-package.txt')}`, ...GENERATED_BLOCK]);
+  });
+  withRoot(repo(SPECS.none), (root) => {
+    assert.deepEqual(lines(sources(root).out), [`package: none: ${copy('ingest-no-package.txt')}`, `generated: none: ${copy('ingest-no-generated-pages.txt')}`]);
+  });
+});
+
+test('the new R package dissertation.ai made is read the same way, and its book is not among what is read', () => {
+  withRoot(repo(SPECS.newPackage, inPackage(PACKAGE)), (root) => {
+    const out = sources(root).out;
+    assert.deepEqual(lines(out).slice(0, READ_FROM_PACKAGE.length + 1), packageBlock(PKG, READ_FROM_PACKAGE));
+    assert.doesNotMatch(out, /ui\/www|_quarto/);
+  });
+});
+
+test('roxygen comments in R/ are read when there is no man/, and only the files that carry them', () => {
+  const noMan = { ...PACKAGE };
+  delete noMan['man/fit_model.Rd'];
+  withRoot(repo(SPECS.linked, inPackage(noMan)), (root) => {
+    assert.deepEqual(lines(sources(root).out).slice(0, 7), packageBlock(PKG, ['DESCRIPTION', 'R/fit.R', 'README.md', 'inst/CITATION', 'vignettes/intro.Rmd', 'vignettes/refs.bib']));
+  });
+});
+
+test('a package folder that is not checked out, or is not an R package, is said plainly and nothing is listed', () => {
+  withRoot(repo(SPECS.linked, { [`${PKG}/.keep`]: '' }), (root) => {
+    unlinkSync(join(root, PKG, '.keep'));
+    assert.equal(lines(sources(root).out)[0], `package: none (${PKG}): ${copy('ingest-package-not-checked-out.txt')}`);
+  });
+  withRoot(repo(SPECS.linked), (root) => {
+    assert.equal(lines(sources(root).out)[0], `package: none (${PKG}): ${copy('ingest-package-not-checked-out.txt')}`);
+  });
+  withRoot(repo(SPECS.linked, inPackage({ 'README.md': '# not a package\n' })), (root) => {
+    assert.deepEqual(lines(sources(root).out)[0], `package: none (${PKG}): ${copy('ingest-not-an-r-package.txt')}`);
+  });
+});
+
+test('a spec book-home.mjs refuses names no package: its message, never a guess', () => {
+  withRoot(repo(SPECS.old, inPackage(PACKAGE)), (root) => {
+    assert.equal(lines(sources(root).out)[0], `package: none: ${copy('predates-beta.txt')}`);
+  });
+  withRoot(repo(null, inPackage(PACKAGE)), (root) => {
+    assert.equal(lines(sources(root).out)[0], `package: none: ${copy('predates-beta.txt')}`);
+  });
+});
+
+test('a link out of the package or the generated folder is never followed or listed', () => {
+  withRoot(repo(SPECS.linked, { ...inPackage(PACKAGE), ...GENERATED_PAGES, 'raw/private/secret.txt': 'never read\n' }), (root) => {
+    symlinkSync(join(root, 'raw', 'private', 'secret.txt'), join(root, PKG, 'man', 'leak.Rd'));
+    symlinkSync(join(root, 'raw', 'private'), join(root, PKG, 'vignettes', 'private'));
+    symlinkSync(join(root, 'raw', 'private', 'secret.txt'), join(root, GENERATED, 'janepkg', 'leak.md'));
+    const out = sources(root).out;
+    assert.doesNotMatch(out, /leak|private|secret/);
+  });
+});
+
+test('a generator is compared with /ingest\'s exact value: a prefix or a lookalike is another generator', () => {
+  assert.equal(generatorOf(seeded('x', INGEST_GENERATOR)), INGEST_GENERATOR);
+  assert.equal(generatorOf(seeded('x', `"${INGEST_GENERATOR}"`)), INGEST_GENERATOR);
+  assert.equal(generatorOf(seeded('x', `${INGEST_GENERATOR}   # seeded`)), INGEST_GENERATOR);
+  assert.equal(generatorOf(seeded('x').replace(/\n/g, '\r\n')), 'dataimago-rpkg');
+  assert.equal(generatorOf('---\ntitle: mine\n---\n'), null);
+  assert.equal(generatorOf('no frontmatter\ngenerator: x\n'), null);
+  withRoot(repo(SPECS.none, { 'wiki/a.md': seeded('a', `${INGEST_GENERATOR}-v2`), 'wiki/b.md': seeded('b', 'dissertation-app-template') }), (root) => {
+    const out = sources(root).out;
+    assert.match(out, new RegExp(`not yours to edit: wiki/a\\.md \\(generator: ${INGEST_GENERATOR}-v2\\)`));
+    assert.match(out, /not yours to edit: wiki\/b\.md \(generator: dissertation-app-template\)/);
+  });
+});
+
+// ── (b) The border: what the check refuses ──────────────────────────────────
+
+const BEFORE = { ...inPackage(PACKAGE), ...GENERATED_PAGES, ...WIKI };
+const FROM_PACKAGE = (sourcesLine) => `---\ntitle: fit_model\ntype: method\nsources: [${sourcesLine}]\ncurated: false\ngenerator: ${INGEST_GENERATOR}\n---\n\nWhat the function computes, from its documentation.\n`;
+const PROPOSALS_TABLE = (status) =>
+  `# Proposals from your package\n\n| Id | Proposal | Rests on | Status |\n|---|---|---|---|\n| page-fit-model | wiki/methods/fit-model.md | ${PKG}/man/fit_model.Rd | ${status} |\n| bib-janepkg | janepkg2026 in references.bib | ${PKG}/inst/CITATION | refused 2026-12-03 |\n`;
+const BORDER = /where \/ingest never writes/;
+
+test('both present, an /ingest run that keeps to its side: green, and the generator\'s pages are byte for byte as they were', () => {
+  withRoot(committed(SPECS.linked, BEFORE), (root) => {
+    const generated = snapshot(join(root, GENERATED));
+    const pkg = snapshot(join(root, PKG));
+    // what /ingest writes after the author's yes: a page on their side,
+    // a re-seeded page of its own, and the record of what was accepted
+    put(root, {
+      'wiki/methods/fit-model.md': FROM_PACKAGE(`${PKG}/man/fit_model.Rd, ${GENERATED}/janepkg/sources/fit-model.md`),
+      'wiki/sources/prospectus.md': seeded('The prospectus, re-seeded', INGEST_GENERATOR),
+      [PROPOSALS]: PROPOSALS_TABLE('accepted 2026-12-03'),
+    });
+    const { status, out } = check(root);
+    assert.equal(status, 0, out);
+    assert.deepEqual(snapshot(join(root, GENERATED)), generated);
+    assert.deepEqual(snapshot(join(root, PKG)), pkg);
+  });
+});
+
+test('a page added, changed or removed under wiki/generated/ is red, staged or not', () => {
+  const cases = {
+    added: (root) => put(root, { [`${GENERATED}/janepkg/notes.md`]: '---\ntitle: notes\n---\n' }),
+    changed: (root) => put(root, { [`${GENERATED}/janepkg/overview.md`]: seeded('janepkg overview, rewritten') }),
+    removed: (root) => unlinkSync(join(root, GENERATED, 'janepkg', 'index.md')),
+    'changed and staged': (root) => {
+      put(root, { [`${GENERATED}/janepkg/overview.md`]: seeded('janepkg overview, staged') });
+      git(root, 'add', `${GENERATED}/janepkg/overview.md`);
+    },
+    'a new package folder': (root) => put(root, { [`${GENERATED}/otherpkg/index.md`]: seeded('other') }),
+    'its own generator line, under wiki/generated/': (root) => put(root, { [`${GENERATED}/janepkg/ingest.md`]: seeded('x', INGEST_GENERATOR) }),
+  };
+  for (const [name, act] of Object.entries(cases)) {
+    withRoot(committed(SPECS.linked, BEFORE), (root) => {
+      act(root);
+      const { status, out } = check(root);
+      assert.equal(status, 1, `${name}: ${out}`);
+      assert.match(out, BORDER, name);
+      assert.match(out, new RegExp(`  ${GENERATED}/(janepkg|otherpkg)/\\S+ \\(under ${GENERATED}/\\)`), name);
+    });
+  }
+});
+
+test('works without the generated folder: nothing to protect there, and a page /ingest writes there is still red', () => {
+  const noGenerated = { ...inPackage(PACKAGE), ...WIKI };
+  withRoot(committed(SPECS.linked, noGenerated), (root) => {
+    assert.equal(check(root).status, 0, check(root).out);
+    put(root, { [`${GENERATED}/janepkg/index.md`]: seeded('made by /ingest', INGEST_GENERATOR) });
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.match(out, BORDER);
+  });
+});
+
+test('a page whose generator: is not /ingest\'s own is red when changed, wherever it sits; /ingest\'s own page is not', () => {
+  for (const [path, generator] of [['wiki/notes/rpkg-summary.md', 'dataimago-rpkg'], ['wiki/notes/other-tool.md', 'some-other-tool']]) {
+    withRoot(committed(SPECS.linked, BEFORE), (root) => {
+      put(root, { [path]: seeded('edited', generator) });
+      const { status, out } = check(root);
+      assert.equal(status, 1, out);
+      assert.ok(out.includes(`  ${path} (generator: ${generator})`), out);
+    });
+    withRoot(committed(SPECS.linked, BEFORE), (root) => {
+      unlinkSync(join(root, path));
+      assert.equal(check(root).status, 1, path);
+    });
+  }
+  // the generator line taken off is still an edit of that page
+  withRoot(committed(SPECS.linked, BEFORE), (root) => {
+    put(root, { 'wiki/notes/rpkg-summary.md': '---\ntitle: mine now\ncurated: true\n---\n' });
+    assert.equal(check(root).status, 1);
+  });
+  // a page /ingest writes may not carry another generator's line
+  withRoot(committed(SPECS.linked, BEFORE), (root) => {
+    put(root, { 'wiki/sources/copied.md': seeded('copied as it was') });
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.ok(out.includes('  wiki/sources/copied.md (generator: dataimago-rpkg)'), out);
+  });
+  // a lookalike of /ingest's value is another generator
+  withRoot(committed(SPECS.linked, { ...BEFORE, 'wiki/notes/lookalike.md': seeded('x', `${INGEST_GENERATOR}-v2`) }), (root) => {
+    put(root, { 'wiki/notes/lookalike.md': seeded('y', `${INGEST_GENERATOR}-v2`) });
+    assert.equal(check(root).status, 1);
+  });
+  withRoot(committed(SPECS.linked, BEFORE), (root) => {
+    put(root, { 'wiki/sources/prospectus.md': seeded('re-seeded', INGEST_GENERATOR) });
+    assert.equal(check(root).status, 0, check(root).out);
+  });
+});
+
+test('a page written from the package or the generator\'s pages without an accepted proposal is red', () => {
+  const page = { 'wiki/methods/fit-model.md': FROM_PACKAGE(`${PKG}/man/fit_model.Rd`) };
+  const fromGenerated = { 'wiki/methods/fit-model.md': FROM_PACKAGE(`${GENERATED}/janepkg/sources/fit-model.md`) };
+  for (const [name, files, green] of [
+    ['no record', page, false],
+    ['proposed, not yet answered', { ...page, [PROPOSALS]: PROPOSALS_TABLE('proposed') }, false],
+    ['refused', { ...page, [PROPOSALS]: PROPOSALS_TABLE('refused 2026-12-03') }, false],
+    ['from the generated pages, no record', fromGenerated, false],
+    ['accepted', { ...page, [PROPOSALS]: PROPOSALS_TABLE('accepted 2026-12-03') }, true],
+  ]) {
+    withRoot(committed(SPECS.linked, BEFORE), (root) => {
+      put(root, files);
+      const { status, out } = check(root);
+      assert.equal(status, green ? 0 : 1, `${name}: ${out}`);
+      if (!green) assert.match(out, /without your yes[\s\S]*  wiki\/methods\/fit-model\.md/, name);
+    });
+  }
+  // the author's own page (no generator: line) may cite the package freely
+  withRoot(committed(SPECS.linked, BEFORE), (root) => {
+    put(root, { 'wiki/methods/mine.md': `---\ntitle: mine\nsources: [${PKG}/R/fit.R]\ncurated: true\n---\n` });
+    assert.equal(check(root).status, 0);
+  });
+});
+
+test('no linked package: the border holds the same', () => {
+  withRoot(committed(SPECS.none, { ...GENERATED_PAGES, ...WIKI }), (root) => {
+    assert.equal(check(root).status, 0);
+    put(root, { [`${GENERATED}/janepkg/index.md`]: seeded('rewritten') });
+    assert.equal(check(root).status, 1);
+  });
+});
+
+test('outside a git repository the check says it cannot see the border, and does not pretend', () => {
+  withRoot(repo(SPECS.linked, BEFORE), (root) => {
+    const { status, out } = check(root);
+    assert.equal(status, 0, out);
+    assert.match(out, /not a git repository/);
+  });
+});
+
+// ── (d) The words say what the tools do ─────────────────────────────────────
+
+test('the skill runs the tool, keeps the border and asks one proposal at a time', () => {
+  const skill = read('.claude/skills/ingest/SKILL.md');
+  for (const needle of [
+    'node tools/ingest-sources.mjs',
+    'linked package:',
+    `${GENERATED}/`,
+    PROPOSALS,
+    'one by one',
+    'accepted',
+    'refused',
+    'generator:',
+    INGEST_GENERATOR,
+    'never changes',
+    'Add my references to the thesis',
+  ]) {
+    assert.ok(skill.includes(needle), `the ingest skill does not say ${needle}`);
+  }
+  for (const name of ['ingest-no-package.txt', 'ingest-package-not-checked-out.txt', 'ingest-not-an-r-package.txt', 'ingest-no-generated-pages.txt']) {
+    assert.ok(existsSync(join(REPO, 'src', 'copy', name)), name);
+  }
+});
+
+test('the manuals agree: KNOWLEDGE.md and AGENTS.md place the generator\'s folder and the linked package line', () => {
+  const knowledge = read('KNOWLEDGE.md');
+  assert.ok(knowledge.includes('generated/'), 'KNOWLEDGE.md\'s layout has no generated/');
+  assert.ok(knowledge.includes('node tools/ingest-sources.mjs'));
+  const agents = read('AGENTS.md');
+  assert.ok(agents.includes('linked package:'), 'AGENTS.md does not name the linked package line');
+  assert.ok(agents.includes(`${GENERATED}/`), 'AGENTS.md does not name the generator\'s folder');
+  // the new files are licensed and run
+  for (const f of ['tools/ingest-sources.mjs', 'tools/ingest-border.mjs', 'tools/ingest-sources.test.mjs', 'src/copy/ingest-no-package.txt']) {
+    assert.ok(read('REUSE.toml').includes(`"${f}"`), `REUSE.toml does not list ${f}`);
+  }
+  assert.ok(JSON.parse(read('package.json')).scripts.test.includes('tools/ingest-sources.test.mjs'));
+});

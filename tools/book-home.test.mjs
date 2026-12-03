@@ -23,7 +23,7 @@ const MESSAGE = { [PREDATES]: copy('predates-beta.txt'), [UNSUPPORTED]: copy('un
 
 test('the table covers what the work item names', () => {
   const names = FIXTURES.map((f) => f.name).join('\n');
-  for (const needed of ['no R package', 'existing R package linked', 'a new R package', 'referenced', 'old spec', 'mismatch', 'raw/private', 'CRLF']) {
+  for (const needed of ['no R package', 'existing R package linked', 'linked: package folder', 'a new R package', 'referenced', 'old spec', 'mismatch', 'raw/private', 'CRLF']) {
     assert.ok(names.includes(needed), needed);
   }
   assert.equal(new Set(FIXTURES.map((f) => f.name)).size, FIXTURES.length, 'row names are unique');
@@ -45,6 +45,7 @@ test('the command: node tools/book-home.mjs answers every row', () => {
         assert.equal(run.status, 0, name);
         const lines = [`book folder: ${expect.book}`, `chapters: ${expect.book}/chapters`, `home: ${expect.home}`];
         if (expect.packageFolder) lines.push(`package folder: ${expect.packageFolder}`);
+        if (expect.linkedPackage) lines.push(`linked package: ${expect.linkedPackage}`);
         assert.equal(run.stdout, `${lines.join('\n')}\n`, name);
       }
     }
@@ -70,6 +71,7 @@ test('the landing page: bookHome answers every row', () => {
           chapters: `${expect.book}/chapters`,
           pathInRepo: expect.home === 'package' ? 'ui/www' : 'thesis',
           packageFolder: expect.packageFolder ?? null,
+          linkedPackage: expect.linkedPackage ?? null,
         },
         name,
       );

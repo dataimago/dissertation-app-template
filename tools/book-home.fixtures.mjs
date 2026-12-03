@@ -3,7 +3,7 @@
 // answer the same way. tools/book-home.test.mjs runs each of the three against
 // every row. A row is a whole dataimago-spec.yaml as text (what an author's
 // file holds, hand edits included) and what must be named:
-//   { book, home, packageFolder? }   the book folder, or
+//   { book, home, packageFolder?, linkedPackage? }   the book folder, or
 //   { refusal }                      which message (a file name in src/copy/).
 // Add a row here when a new spelling turns up; never add a second table.
 
@@ -14,6 +14,9 @@ const PKG = 'packages/r-packages/janepkg';
 const THESIS = { book: 'thesis', home: 'app' };
 const REFERENCED = { book: 'thesis', home: 'referenced' };
 const IN_PACKAGE = { book: `${PKG}/ui/www`, home: 'package', packageFolder: PKG };
+// An existing package the author linked: the book is thesis/ here, and the
+// package is named only so that /ingest can read it; nothing writes in it.
+const LINKED = { ...THESIS, linkedPackage: PKG };
 
 /**
  * A spec as the hub writes it (block style, two-space indent). `source` is the
@@ -59,7 +62,7 @@ const referenced = (h) => spec(['case: extension', ...NO_PACKAGE, ...REFERENCE, 
 export const FIXTURES = [
   // ── The three homes the hub writes ────────────────────────────────────────
   { name: 'no R package: thesis/ here', spec: noR(APP), expect: THESIS },
-  { name: 'an existing R package linked: thesis/ here, never the package', spec: linked(rPackage()), expect: THESIS },
+  { name: 'an existing R package linked: thesis/ here, never the package', spec: linked(rPackage()), expect: LINKED },
   { name: 'a new R package: its ui/www/', spec: newPackage(rPackage()), expect: IN_PACKAGE },
   { name: 'a referenced whole-dissertation repository', spec: referenced(home('repo: referenced')), expect: REFERENCED },
   { name: 'a referenced repository with path: thesis', spec: referenced(home('repo: referenced', 'path: thesis')), expect: REFERENCED },
@@ -100,6 +103,22 @@ export const FIXTURES = [
   {
     name: 'an existing package linked at a path under raw/: the book is still thesis/, and no package folder is named',
     spec: linked(rPackage('raw/private')),
+    expect: THESIS,
+  },
+  // ── An existing package linked: named only at packages/r-packages/<name> ──
+  { name: 'linked: submodulePath absent is packages/r-packages/<name>', spec: linked(rPackage(null)), expect: LINKED },
+  { name: 'linked: a quoted package folder', spec: linked(rPackage(`"${PKG}"`)), expect: LINKED },
+  { name: 'linked: the path left out of quartoHome', spec: linked(rPackage(), home('repo: app')), expect: LINKED },
+  { name: 'linked: CRLF line endings', spec: linked(rPackage()).replace(/\n/g, '\r\n'), expect: LINKED },
+  ...['raw', 'raw/janepkg', '../raw/private', 'packages/r-packages/..', 'packages/r-packages/a/b', '/abs/pkg', 'vendor/janepkg', 'false'].map((submodulePath) => ({
+    name: `linked: package folder ${JSON.stringify(submodulePath)} is not named, and the book is still thesis/`,
+    spec: linked(rPackage(submodulePath)),
+    expect: THESIS,
+  })),
+  { name: 'linked: no submodulePath and a name that climbs out is not named', spec: linked(rPackage(null, '../../raw')), expect: THESIS },
+  {
+    name: 'linked: an rPackage with neither name nor submodulePath names no package',
+    spec: linked(['rPackage:', '  submoduleUrl: https://github.com/jane/janepkg']),
     expect: THESIS,
   },
 

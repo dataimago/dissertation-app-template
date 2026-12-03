@@ -1,6 +1,6 @@
 ---
 name: ingest
-description: The first act after cloning, and any time raw/ changes — classify everything the author brought (raw/ and raw/inbox/), keep private material out of git, write raw/MANIFEST.md and the corpus inventory, build wiki/ from all of it (one sources/ page per source, then the synthesis pages), propose refinements to the spec's prospective fields from an imported manuscript (never applied until the author confirms; never invented), and end with wiki/analyses/ingest-report.md plus one work item per gap. Idempotent. Use for "ingest", "seed the wiki", "I added files to raw/", or a fresh clone with an empty wiki.
+description: The first act after cloning, and any time raw/ changes — classify everything the author brought (raw/ and raw/inbox/), keep private material out of git, write raw/MANIFEST.md and the corpus inventory, build wiki/ from all of it (one sources/ page per source, then the synthesis pages), read the author's linked R package and wiki/generated/ in place and propose pages and bibliography entries from them one by one (written only once accepted; never under wiki/generated/), propose refinements to the spec's prospective fields from an imported manuscript (never applied until the author confirms; never invented), and end with wiki/analyses/ingest-report.md plus one work item per gap. Idempotent. Use for "ingest", "seed the wiki", "I added files to raw/", or a fresh clone with an empty wiki.
 ---
 
 # /ingest — from what the author brought to a knowledge base
@@ -37,7 +37,21 @@ into `raw/inbox/` together, and `/ingest` runs in full, reusing them (step 0).
 - `wiki/index.md` exists? Read it and the last 5 `log.md` entries; this is a
   re-run. Merge by default: never overwrite a page marked `curated: true`,
   never a page with no `generator:` line. Invoked as `/ingest --bootstrap`,
-  overwrite seeded pages (those with a `generator:` line) too.
+  overwrite seeded pages (those whose `generator:` is
+  `dissertation-app-template/ingest`) too.
+- Run `node tools/ingest-sources.mjs`: it names what you read beyond `raw/`
+  (step 3, "From the R package and the generator's pages"). Under `package:`,
+  the files of the author's R package: the one `node tools/book-home.mjs`
+  names on its `package folder:` line (a new R package) or its
+  `linked package:` line (an existing package the author linked). In either case
+  `/ingest` reads it in place and never changes it: no file is written, moved
+  or committed there. Under `generated:`, the pages `dataimago::ai()` writes in
+  `wiki/generated/<package>/`: read them, never write anything under
+  `wiki/generated/`. Each `not yours to edit:` line is a page whose
+  `generator:` is another's: never edit it, even with `--bootstrap`. Only a
+  page whose `generator:` is exactly `dissertation-app-template/ingest` is
+  yours to re-seed. A `none` line says why there is nothing to read; put it
+  in the report as it is printed.
 - `raw/inbox/` has anything besides its `.dataimago-keep` placeholder? Then the author dropped a
   folder — step 1 applies in full. Otherwise step 1 only re-checks.
   `npm run ingest:check` lists each file in the inbox with the place its name
@@ -248,6 +262,45 @@ the `literature-synthesizer` agent, several in parallel. A page that already
 exists and is protected (see step 0) is left alone; update its `sources:` only
 if the path moved.
 
+### From the R package and the generator's pages
+
+Only when step 0's `node tools/ingest-sources.mjs` listed files under
+`package:` or `generated:`. Read those files and no others in the package
+(never its `data/`, its `inst/extdata/` or its book). Then **propose; do not
+write**:
+
+1. Write `raw/inventory/package-proposals.md`: a table with the columns
+   `Id | Proposal | Rests on | Status`, one row per proposal, `Status`
+   `proposed`. A proposal is a page on the author's side of `wiki/` (a
+   `sources/` page for a file of the package, a `methods/` page for what a
+   documented function computes, or a `[[link]]` from one of your pages to a
+   page under `wiki/generated/`), or a bibliography entry (the package's own
+   citation, from `inst/CITATION` or `DESCRIPTION`, or an entry of a
+   vignette's `.bib`). The `Proposal` cell is the page's path
+   (`wiki/methods/fit-model.md`) or the entry's key; `Rests on` names the
+   files. A page states what the package's documentation says. It never
+   states the author's argument, findings or contribution: no `arguments/`,
+   `findings/` or `overview.md` text comes from the package. A page under
+   `wiki/generated/` worth keeping is proposed as a copy on the author's side
+   with your own frontmatter, never edited where it is.
+2. Ask the author **one by one**: show each proposal (the text you would
+   write, and what it rests on) and ask accept or refuse. Record each answer
+   in its row: `accepted <date>` or `refused <date>`. A proposal not yet
+   answered stays `proposed`.
+3. Write only what was accepted: each accepted page, outside
+   `wiki/generated/`, with `generator: dissertation-app-template/ingest` and
+   `sources:` naming the files it rests on. You write no bibliography entry:
+   an accepted one is listed in the report, and the author's request "Add my
+   references to the thesis" (`AGENTS.md`) copies it into `references.bib`.
+4. A re-run never proposes a refused row again unless a file it rests on has
+   changed.
+
+`npm run ingest:check` refuses what crosses this border: anything changed
+under `wiki/generated/` since the last commit, a changed page whose
+`generator:` is not `dissertation-app-template/ingest`, and a page of yours
+that rests on the package or `wiki/generated/` with no `accepted` row in
+`raw/inventory/package-proposals.md`.
+
 ## 4. Synthesis
 
 From the spec and the sources pages, seed or update: `wiki/overview.md` (the
@@ -292,7 +345,12 @@ the counts, then the gaps, each with why it matters and how to supply it. If
 private material was set aside, say so first. For an imported dissertation,
 add **Proposed refinements to your answers**: for each proposal, your words
 and the proposed text side by side, the evidence, and how to accept, edit or
-decline it; nothing in it has been applied yet. If any `.bib` is in
+decline it; nothing in it has been applied yet. If `node tools/ingest-sources.mjs`
+printed a `package:` or `generated:` line, add **What I read from your
+package**: each file it listed (or its `none` line as printed), then each
+proposal from `raw/inventory/package-proposals.md` with its status, the pages
+written because the author accepted them, and the accepted bibliography
+entries still to be copied in by "Add my references to the thesis". If any `.bib` is in
 `raw/research/`, add **Your references**: each file with its entry count, that
 the thesis cites from `references.bib` in the book folder (`node tools/book-home.mjs`
 names it) and not from `raw/`,
@@ -321,7 +379,8 @@ report. It can be red for three reasons, and each has its own answer:
 ## 7. Hand-off
 
 Tell the author, in three lines: what is now in `wiki/`, what needs them (the
-gaps, and any file still waiting in `raw/inbox/` for their answer), and — if
+gaps, any file still waiting in `raw/inbox/` for their answer, and any
+proposal from their package still `proposed`), and — if
 `raw/manuscript/LOCKED.md` exists, `raw/inventory/version-1.0-files.txt` exists
 (with the dissertation's files in it, or with none because the dissertation
 stays in a referenced repository) and no `.qmd` chapters do — that the next step is `/import-manuscript`. If the

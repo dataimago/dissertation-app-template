@@ -1,0 +1,1 @@
+There is no wiki/generated/ folder: dataimago::ai() has not written its pages about your package here yet. /ingest reads your package's own files instead.
