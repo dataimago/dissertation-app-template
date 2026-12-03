@@ -98,7 +98,7 @@ then a light look at text files and **only the header row** of tabular ones:
 |---|---|---|
 | `manuscript` | **only while a finished dissertation is being brought in** (step 0), **and only the dissertation's own files**: its sources (`.tex`, `.Rnw`, `.qmd`, `.docx`), a PDF whose name or first page says dissertation/thesis, and what the sources use: `.bib`, `.cls`, `.sty`, figures they reference. A file with one of these extensions that the dissertation does not use goes by the rows below | `raw/manuscript/` |
 | `drafts` | the author's own writing that is not a finished dissertation being brought in: a prospectus, chapter drafts, outlines, notes in `.md` or `.txt`; and `.tex`, `.Rnw`, `.qmd`, `.docx` by the author when there is no lock or version 1.0 is already recorded | `raw/drafts/` |
-| `code` | `.R`, `.Rmd` scripts, `DESCRIPTION`/`NAMESPACE` (a package), `.py`, `.jl`, Stata `.do` and `.ado`, SAS `.sas`, SPSS syntax `.sps`, `Makefile`, `renv.lock` | `raw/code/` (a real R package: leave in place and note it — the spec's `source.rPackage` or `referencedRepo` is the pointer) |
+| `code` | `.R`, `.Rmd` scripts, `DESCRIPTION`/`NAMESPACE` (a package), `.py`, `.jl`, Stata `.do` and `.ado`, SAS `.sas`, SPSS syntax `.sps`, `Makefile`, `renv.lock` | `raw/code/` (a real R package is not filed here: see the rules below the table) |
 | `research` | papers, articles, other people's PDFs; the author's reference list, a `.bib` (a reference-manager export, or any `.bib` that is not part of a finished dissertation being brought in) | `raw/research/` |
 | `advisor` | writings by names matching `vertical.dissertation.advisors` | `raw/advisor/` |
 | `style` | exemplar dissertations/papers the author named as models | `raw/style/` |
@@ -108,6 +108,20 @@ then a light look at text files and **only the header row** of tabular ones:
 | `private` | any file whose **name or header row** suggests personal identifiers — name, address, email, phone, SSN, student id, DOB, IP — and anything the author flags | `raw/private/` (gitignored) |
 | `byproduct` | `.aux`, `.bbl`, `.blg`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store`; `.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd (in `raw/inbox/`, also once that file has been moved out of it): a Stata or SAS log, or a program's `.out`, with no such file is not a byproduct, and goes by the rows above or is `unknown` | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there) |
 | `unknown` | anything else | ask the author in the report; leave in `raw/inbox/`, where `npm run ingest:check` keeps it listed until it has a place (step 6) |
+
+A real R package (a folder holding a `DESCRIPTION`) is not copied into
+`raw/`: it is this repository's R package (`source.rPackage`, read in place as
+step 0 says) or part of the referenced repository. Where you find one:
+
+- **In the referenced repository**: leave it there, and note it in
+  `raw/inventory/corpus-inventory.yaml` (an `analysis` claim: its path, with
+  its `DESCRIPTION` as evidence) and in the report.
+- **In `raw/inbox/`**: leave it there, unsorted. Give it one `raw/MANIFEST.md`
+  row: class `code`, its location `raw/inbox/<folder>/`, kept in git `no:
+  waiting for your answer`, and as the why the question whether to link it as
+  this repository's R package or file it in `raw/code/<folder>/` as code. Ask
+  the same in the report, and note it in `raw/inventory/corpus-inventory.yaml`
+  as above. It is filed only on the author's answer.
 
 Rules: when a manuscript exists as both source (`.tex`/`.Rnw`) and rendered
 (`.tex` beside `.Rnw`, or PDF), keep both and mark the source primary. Data
@@ -345,10 +359,15 @@ this: you never run them, before or after a yes.
 
 ## 4. Synthesis
 
-From the spec and the sources pages, seed or update: `wiki/overview.md` (the
-project in one page — for an imported dissertation, from its abstract),
-`wiki/glossary.md` (the field's terms, from the manuscript and the spec's
-key terms), and the research-domain pages `theories/`, `methods/`,
+From the sources pages and the author's interview answers in
+`dataimago-spec.yaml`, seed or update: `wiki/overview.md` (the project in one
+page — for an imported dissertation, from its abstract; its `sources:` names
+the sources pages it rests on, and for what it takes from the interview
+answers, such as the working title and the research question, its `sources:`
+names `dataimago-spec.yaml`; never an empty list: with nothing to cite, write
+no overview and open a gap), `wiki/glossary.md` (the field's terms: the terms
+the sources pages define, each with the page that defines it in `sources:`;
+the spec holds no list of terms), and the research-domain pages `theories/`, `methods/`,
 `findings/`, `arguments/` — one page per distinct idea the sources support,
 each with `sources:`. Then `wiki/index.md` (catalog, with a `Status:` line
 naming this ingest) and append to `wiki/log.md`.
@@ -411,8 +430,31 @@ and that asking "add my references to the thesis" copies the entries there
 (`AGENTS.md`, "When the user asks for help"); `/ingest` itself writes nothing in
 the book. If any draft is in `raw/drafts/`, say that it is kept there unchanged
 and that a chapter can be started from it on request. For each gap, file a work item
-in `.dataimago/work/wi-<date>-<slug>.yaml` (`createdBy: ai`, `discoveredFrom:
-ingest`), so the punch list lives where work lives.
+in `.dataimago/work/wi-<YYYYMMDD>-<slug>.yaml` (the date without dashes, the
+slug a few words of the gap in kebab case), so the punch list lives where work
+lives. This repository holds no work-item schema: write exactly these fields,
+the form the dissertation.ai hub uses, and no others:
+
+```yaml
+apiVersion: dataimago.ai/v1alpha1
+kind: WorkItem
+metadata:
+  id: wi-<YYYYMMDD>-<slug>
+  createdBy: ai
+  createdAt: <date>
+spec:
+  title: "<the gap, in one line>"
+  type: task
+  body: |
+    <what is missing (the gap's what), why it matters (whyItMatters), how to
+    supply it (howToSupply)>
+deps:
+  discoveredFrom: ingest
+state:
+  status: open
+```
+
+On a re-run, a gap that already has a work item gets no second one.
 
 End with `npm run ingest:check` and paste the line that begins
 `ingest-check:` (the count) into the report; `npm run` prints its own lines

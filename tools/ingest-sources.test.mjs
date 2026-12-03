@@ -665,3 +665,38 @@ test('a package linked outside packages/r-packages/<name> is not read, and the l
   // a spec with no package keeps its own line
   withRoot(repo(SPECS.none), (root) => assert.equal(lines(sources(root).out)[0], `package: none: ${copy('ingest-no-package.txt')}`));
 });
+
+test("README's references section names the entries accepted from the R package, as AGENTS.md's request reads them", () => {
+  const readme = read('README.md');
+  const at = readme.indexOf('## Your references');
+  const section = readme.slice(at, readme.indexOf('\n## ', at + 1)).replace(/\s+/g, ' ');
+  assert.ok(section.includes(PROPOSALS), '"Your references" does not name the proposals record');
+  assert.match(section, /accepted/);
+  assert.match(section, /R package/);
+});
+
+test("the skill's older steps leave no choice open: glossary, overview sources, work items, an R package brought in", () => {
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  const step4 = skill.slice(skill.indexOf('## 4. Synthesis'), skill.indexOf('## 5.'));
+  assert.doesNotMatch(step4, /key terms/, 'step 4 still seeds the glossary from a spec field that does not exist');
+  assert.ok(step4.includes('the terms the sources pages define'), 'step 4 does not say where the glossary comes from');
+  assert.ok(step4.includes('`sources:` names `dataimago-spec.yaml`'), "step 4 does not say how overview.md cites the spec");
+  assert.ok(step4.includes('never an empty list'), 'step 4 allows an empty sources list');
+  // KNOWLEDGE.md's page contract allows the same
+  const knowledge = read('KNOWLEDGE.md').replace(/\s+/g, ' ');
+  assert.match(knowledge, /sources: \[raw\/research\/rubin-1976\.pdf\] # [^\n]*`?dataimago-spec\.yaml`?/);
+  assert.ok(knowledge.includes('never an empty list'), 'KNOWLEDGE.md does not forbid an empty sources list');
+  const rule = knowledge.slice(knowledge.indexOf('**Evidence or silence.**'), knowledge.indexOf('- Never open'));
+  assert.ok(rule.includes('dataimago-spec.yaml'), 'the evidence rule does not admit the interview answers in the spec');
+  // a work item has a whole form
+  const step6 = skill.slice(skill.indexOf('## 6.'), skill.indexOf('## 7.'));
+  for (const needle of ['apiVersion: dataimago.ai/v1alpha1', 'kind: WorkItem', 'id: wi-<YYYYMMDD>-<slug>', 'createdBy: ai', 'createdAt: <date>', 'type: task', 'discoveredFrom: ingest', 'status: open']) {
+    assert.ok(step6.includes(needle), `step 6's work item does not give ${needle}`);
+  }
+  // a real R package brought in: where it is noted
+  const table = read('.claude/skills/ingest/SKILL.md').split('\n').find((l) => l.startsWith('| `code` |'));
+  assert.doesNotMatch(table, /leave in place and note it —/);
+  for (const needle of ['raw/MANIFEST.md', 'no: waiting for your answer', 'corpus-inventory.yaml']) {
+    assert.ok(skill.includes(needle) && skill.slice(skill.indexOf('A real R package')).includes(needle), `step 1 does not say where an R package is noted: ${needle}`);
+  }
+});

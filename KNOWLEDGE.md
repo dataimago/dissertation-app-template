@@ -76,7 +76,7 @@ title: …
 type: source | theory | method | finding | argument | analysis | connection | overview | glossary | log
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
-sources: [raw/research/rubin-1976.pdf]     # raw/ paths this page rests on, wiki pages, or a path node tools/ingest-sources.mjs lists (packages/r-packages/…, wiki/generated/…)
+sources: [raw/research/rubin-1976.pdf]     # raw/ paths this page rests on, wiki pages, a path node tools/ingest-sources.mjs lists (packages/r-packages/…, wiki/generated/…), or dataimago-spec.yaml for your interview answers; never an empty list
 tags: [..]
 curated: false                              # set true once you have edited it — /ingest then never overwrites it
 generator: dissertation-app-template/ingest # on seeded pages only
@@ -106,7 +106,9 @@ machine-checkable: a page without it is a guess.
   page you accepted from your R package may also cite a path that
   `node tools/ingest-sources.mjs` lists: a file of the package or a page under
   `wiki/generated/`. Such a page says what the package's documentation says,
-  never your argument, findings or contribution.
+  never your argument, findings or contribution. What you answered at the
+  interview (the working title, the research question) may be cited as
+  `dataimago-spec.yaml`: it is your word, not evidence about your sources.
 - Never open `raw/private/` (the harness is denied from it) and never read a
   data file beyond its header row.
 - If `raw/manuscript/LOCKED.md` exists it governs: the manuscript is authoritative
