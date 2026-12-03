@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BY_NAME, VERSION_ONE_RECORD, isVersionOneFile, placeFor } from './ingest-classes.mjs';
+import { PRISTINE } from './ingest.fixtures.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(join(REPO, rel), 'utf8');
@@ -31,15 +32,19 @@ const VERSION_ONE = {
   'refs.bib': '@misc{first2025, title = {An invented v1.0 entry}, year = {2025}}\n',
 };
 
-/** A throwaway repository: the template's check and guides, plus `files`. */
+/**
+ * A throwaway repository: the template's check, its messages, the pristine raw/
+ * files (tools/ingest.fixtures.mjs, never this repository's own, which /ingest
+ * and the author change), plus `files`.
+ */
 function repo(files = {}) {
   const root = mkdtempSync(join(tmpdir(), 'ingest-check-'));
   const copies = readdirSync(join(REPO, 'src', 'copy')).map((n) => `src/copy/${n}`);
-  for (const f of ['tools/ingest-check.mjs', 'tools/ingest-classes.mjs', 'tools/ingest-border.mjs', 'raw/.ingestignore', 'raw/README.md', 'raw/INBOX.md', 'raw/PRIVATE.md', 'raw/MANIFEST.md', 'raw/inbox/.dataimago-keep', 'raw/drafts/.gitkeep', ...copies]) {
+  for (const f of ['tools/ingest-check.mjs', 'tools/ingest-classes.mjs', 'tools/ingest-border.mjs', ...copies]) {
     mkdirSync(dirname(join(root, f)), { recursive: true });
     cpSync(join(REPO, f), join(root, f));
   }
-  for (const [rel, text] of Object.entries(files)) {
+  for (const [rel, text] of Object.entries({ ...PRISTINE, ...files })) {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
     writeFileSync(join(root, rel), text);
   }
@@ -185,7 +190,7 @@ test('every folder a rule files into ships with the template and is described to
     assert.ok(read('REUSE.toml').includes(`"${folder}.gitkeep"`), `REUSE.toml does not list ${folder}.gitkeep`);
   }
   for (const cls of new Set(BY_NAME.map((r) => r.class))) {
-    assert.ok(read('raw/MANIFEST.md').includes('`' + cls + '`'), `raw/MANIFEST.md's categories lack ${cls}`);
+    assert.ok(PRISTINE['raw/MANIFEST.md'].includes('`' + cls + '`'), `raw/MANIFEST.md's categories lack ${cls}`);
   }
 });
 
@@ -201,7 +206,7 @@ test('the files the skills are told to use exist, and the check is what package.
 });
 
 test('the inbox is not on the ignore list', () => {
-  const lines = read('raw/.ingestignore').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  const lines = PRISTINE['raw/.ingestignore'].split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   assert.ok(!lines.some((l) => l.startsWith('inbox/')), 'raw/.ingestignore still skips the inbox');
 });
 
@@ -255,7 +260,7 @@ test('a manifest row does not make an unsorted inbox file green', () => {
 test('an ignore line for the inbox in an older repository does not hide it', () => {
   const root = lockedRepo(prefixed('raw/inbox/', INBOX));
   try {
-    writeFileSync(join(root, 'raw', '.ingestignore'), read('raw/.ingestignore') + 'inbox/**\n');
+    writeFileSync(join(root, 'raw', '.ingestignore'), PRISTINE['raw/.ingestignore'] + 'inbox/**\n');
     assert.equal(check(root).status, 1);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
@@ -334,7 +339,7 @@ test('a build byproduct in the locked folder is neither an added file nor a miss
 test("the author's ignore list cannot hide a file added to the locked folder", () => {
   const root = lockedRepo({ 'raw/manuscript/extra-refs.bib': INBOX['extra-refs.bib'] });
   try {
-    writeFileSync(join(root, 'raw', '.ingestignore'), read('raw/.ingestignore') + 'manuscript/**\n**/*.bib\n');
+    writeFileSync(join(root, 'raw', '.ingestignore'), PRISTINE['raw/.ingestignore'] + 'manuscript/**\n**/*.bib\n');
     const { status, out } = check(root);
     assert.equal(status, 1, out);
     assert.match(out, /raw\/manuscript\/extra-refs\.bib/);
@@ -382,7 +387,7 @@ test('no ignore line of any shape hides the inbox, and only the top LOCKED.md is
   for (const line of ['**', '**/inbox/**', '*/**', '**/*.md\n**/*.do\n**/*.bib']) {
     const root = lockedRepo(prefixed('raw/inbox/', INBOX));
     try {
-      writeFileSync(join(root, 'raw', '.ingestignore'), read('raw/.ingestignore') + line + '\n');
+      writeFileSync(join(root, 'raw', '.ingestignore'), PRISTINE['raw/.ingestignore'] + line + '\n');
       const { status, out } = check(root);
       assert.equal(status, 1, `${line}: ${out}`);
       for (const name of Object.keys(INBOX)) assert.ok(out.includes(`raw/inbox/${name}`), `${line}: ${name}`);
@@ -638,7 +643,7 @@ test('review round 1: a .log or .out the author keeps is counted by the check (g
     const ignored = (rel) => spawnSync('git', ['check-ignore', '-q', rel], { cwd: g }).status === 0;
     for (const rel of ['raw/code/analysis.log', 'raw/manuscript/thesis.log', 'raw/inbox/analysis.log', 'npm-debug.log']) assert.equal(ignored(rel), true, rel);
   } finally { rmSync(g, { recursive: true, force: true }); }
-  const ignoreLines = read('raw/.ingestignore').split('\n').map((l) => l.trim());
+  const ignoreLines = PRISTINE['raw/.ingestignore'].split('\n').map((l) => l.trim());
   assert.ok(!ignoreLines.includes('**/*.log') && !ignoreLines.includes('**/*.out'), 'raw/.ingestignore still hides every .log or .out');
 });
 

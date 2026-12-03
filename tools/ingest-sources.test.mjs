@@ -23,6 +23,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spec } from './book-home.fixtures.mjs';
 import { GENERATED, INGEST_GENERATOR, PROPOSALS, generatorOf, sourcesOf } from './ingest-border.mjs';
+import { PRISTINE } from './ingest.fixtures.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(join(REPO, rel), 'utf8');
@@ -77,16 +78,19 @@ const SPECS = {
 };
 
 const TOOLS = ['tools/ingest-sources.mjs', 'tools/ingest-border.mjs', 'tools/book-home.mjs', 'tools/ingest-check.mjs', 'tools/ingest-classes.mjs'];
-const TEMPLATE = ['raw/.ingestignore', 'raw/README.md', 'raw/INBOX.md', 'raw/PRIVATE.md', 'raw/MANIFEST.md', 'raw/inbox/.dataimago-keep'];
-
-/** A throwaway repository with the tools, the copy, a spec and `files`. */
+/**
+ * A throwaway repository with the tools, the copy, a spec, the pristine raw/
+ * files (tools/ingest.fixtures.mjs, never this repository's own, which /ingest
+ * and the author change) and `files`.
+ */
 function repo(specText, files = {}) {
   const root = mkdtempSync(join(tmpdir(), 'ingest-sources-'));
-  for (const f of [...TOOLS, ...TEMPLATE, ...readdirSync(join(REPO, 'src', 'copy')).map((n) => `src/copy/${n}`)]) {
+  for (const f of [...TOOLS, ...readdirSync(join(REPO, 'src', 'copy')).map((n) => `src/copy/${n}`)]) {
     mkdirSync(dirname(join(root, f)), { recursive: true });
     cpSync(join(REPO, f), join(root, f));
   }
   if (specText !== null) writeFileSync(join(root, 'dataimago-spec.yaml'), specText);
+  put(root, PRISTINE);
   put(root, files);
   return root;
 }
