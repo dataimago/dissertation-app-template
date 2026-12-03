@@ -231,7 +231,8 @@ catalogue). Write `wiki/analyses/manuscript-import.md` — the fidelity note: th
 source used, the chapter map (source → file), what pandoc could not carry
 (custom macros, theorem environments, complex tables, cross-references,
 `\input` fragments not found), and a checklist of what the author should read
-through. Link it from `wiki/index.md`; append `wiki/log.md`; add a sources
+through. Link it from `wiki/index.md`; add an entry to `wiki/log.md`
+(newest first: each entry is added at the top, and no entry is ever changed or removed); add a sources
 page for the manuscript if `/ingest` did not already.
 
 ## 5. Hand-off

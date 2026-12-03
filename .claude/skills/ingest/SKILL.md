@@ -40,7 +40,8 @@ into `raw/inbox/` together, and `/ingest` runs in full, reusing them (step 0).
 
 ## 0. Orient (2 min)
 
-- `wiki/index.md` exists? Read it and the last 5 `log.md` entries; this is a
+- `wiki/index.md` exists? Read it and the newest 5 `log.md` entries (the first
+  five: `wiki/log.md` is newest first: each entry is added at the top, and no entry is ever changed or removed); this is a
   re-run. Merge by default: never overwrite a page marked `curated: true`,
   never a page with no `generator:` line. Invoked as `/ingest --bootstrap`,
   overwrite seeded pages (those whose `generator:` is
@@ -62,9 +63,11 @@ into `raw/inbox/` together, and `/ingest` runs in full, reusing them (step 0).
   prints `home: referenced`, the `package: none` line says only that no R
   package is linked, and the author's referenced repository is still read in
   place (the last bullet of this step).
-- `raw/inbox/` has anything besides its `.dataimago-keep` placeholder? Then the author dropped a
-  folder — step 1 applies in full. Otherwise step 1 only re-checks.
-  `npm run ingest:check` lists each file in the inbox with the place its name
+- `npm run ingest:check` lists files unsorted in `raw/inbox/`? Then step 1 applies in full
+  to them: the author dropped something to sort. Otherwise step 1 only
+  re-checks, whatever else the inbox holds (a build byproduct, or a file too
+  large for git that the manifest records, stays there and is not new
+  material). The check lists each unsorted file with the place its name
   alone would give it (the rules in `tools/ingest-classes.mjs`, the by-name half
   of step 1's table): a starting point, checked file by file in step 1.
 - A finished dissertation? Note which of three states `raw/manuscript/` is in;
@@ -107,7 +110,7 @@ then a light look at text files and **only the header row** of tabular ones:
 | `thesis-formatting` | institutional formatting guidelines, sample front matter; a class or style file (`.cls`, `.sty`) that is not part of a finished dissertation being brought in | `raw/thesis-formatting/` |
 | `data` | `.csv`, `.tsv`, `.xlsx`, `.rds`, `.rda`, `.parquet`, `.sav`, `.dta`, `.sas7bdat`, `.json` data dumps | `raw/data/` — listed and characterised (rows unknown, columns from the header), never opened further |
 | `private` | any file whose **name or header row** suggests personal identifiers — name, address, email, phone, SSN, student id, DOB, IP — and anything the author flags | `raw/private/` (gitignored) |
-| `byproduct` | `.aux`, `.bbl`, `.blg`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store`; `.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd (in `raw/inbox/`, also once you have moved that file out of the same inbox folder, as its manifest row's Item cell records): a Stata or SAS log, or a program's `.out`, with no such file is not a byproduct, and goes by the rows above or is `unknown` | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there) |
+| `byproduct` | `.aux`, `.bbl`, `.blg`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store`; `.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd (in `raw/inbox/`, also once you have moved that file out of the same inbox folder, as its manifest row's Item cell records): a Stata or SAS log, or a program's `.out`, with no such file is not a byproduct: it is the author's output, filed `code` to `raw/code/`, beside it, when a script of the same stem (ending .do, .sas, .sps, .R, .py or .jl: the `code` row) came with it; with no such script, it is `unknown` and you ask the author where it belongs | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there) |
 | `unknown` | anything else | ask the author in the report; leave in `raw/inbox/`, where `npm run ingest:check` keeps it listed until it has a place (step 6) |
 
 A real R package (a folder holding a `DESCRIPTION`) is not copied into
@@ -182,7 +185,8 @@ dissertation and nothing else. By the state step 0 found:
   record. Until then `/import-manuscript` is not the next step: it has nothing
   to derive chapters from. One case is different: the
   folder already holds files of the dissertation, the record is missing, and `raw/MANIFEST.md`
-  shows an earlier ingest (its `Status:` is not `no ingest yet`). That
+  shows an earlier ingest (its Status line is no longer the template's
+  `Status: no ingest yet.`). That
   repository was set up before this record existed. Show the author the list
   you would write, from what the folder holds now, in the same form and
   leaving out the same files (`LOCKED.md`, `.gitkeep`, build byproducts), and
@@ -256,13 +260,31 @@ not what is committed: a file moved into a category that git tracks and not yet 
 every `.log`, so a build log never enters history by accident. If the author
 wants theirs in the repository, the report gives them the command to add it
 themselves, `git add -f -- "raw/<category>/<file>.log"` with its path filled
-in; you never run it. The top
-of the file is two lines, `Status: ingested` and `Last ingest: <date>`
-(`Status: stand-alone` in a stand-alone run). On a re-run, rewrite
+in; you never run it. Keep the shipped file's form: its heading
+`# raw/ manifest`, its paragraph, the table's header row and the
+`Categories:` paragraph. Its line `Status: no ingest yet.` becomes two lines,
+`Status: ingested` and `Last ingest: <date>` (`Status: stand-alone` in a
+stand-alone run). On a re-run, rewrite
 `raw/MANIFEST.md` whole: keep every row of an earlier run, its "Now at" updated
 if the file has moved since, add a row for each new item, and drop no row of a
-file that is still somewhere under `raw/`. If anything went to `raw/private/`, append each path to
-`.dataimago/content.yaml` → `spec.containment[]` (create the block if absent).
+file that is still somewhere under `raw/`. If anything went to `raw/private/`, list each path in
+`.dataimago/content.yaml` under `spec.containment`. The template ships no such
+file: create it in this form, and in one that exists add the paths to
+`spec.containment` (creating that list if absent) and change nothing else:
+
+```yaml
+apiVersion: dataimago.ai/v1alpha1
+kind: ContentManifest
+metadata:
+  id: <metadata.name in dataimago-spec.yaml>
+spec:
+  # Files /ingest set aside in raw/private/: listed by path so nothing opens them.
+  containment:
+    - raw/private/<file>
+```
+
+One line per file, the path from the repository root; a path already listed
+is not added twice.
 Then put one sentence at the top of the report, by what the visibility check
 found:
 
@@ -378,7 +400,8 @@ the sources pages define, each with the page that defines it in `sources:`;
 the spec holds no list of terms), and the research-domain pages `theories/`, `methods/`,
 `findings/`, `arguments/` — one page per distinct idea the sources support,
 each with `sources:`. Then `wiki/index.md` (catalog, with a `Status:` line
-naming this ingest) and append to `wiki/log.md`.
+naming this ingest) and an entry in `wiki/log.md` for this run (the log is
+newest first: each entry is added at the top, and no entry is ever changed or removed).
 
 ## 5. Propose refinements to the spec (imported dissertation only)
 
@@ -411,15 +434,15 @@ Apply a proposal only when the author confirms it, in their own words, in this
 session or a later one ("apply refine-researchQuestion", or an edited version
 of it). Then write exactly what they confirmed to `dataimago-spec.yaml`, mark
 the proposal `applied` (or `declined`) in the inventory with the date, and
-append a `log.md` entry. A re-run never re-proposes a declined refinement
+add an entry to `wiki/log.md`. A re-run never re-proposes a declined refinement
 unless the manuscript has changed.
 
 ## 6. The report, and the gaps as work
 
 Write `wiki/analyses/ingest-report.md` **for the author, not for the machine**.
 On a re-run, rewrite the report whole, for the state the repository is in now
-(what this run found, did and still needs); the history of runs is what is
-appended to `wiki/log.md`. Lead with the scene — what you found in their folder in plain terms, what you
+(what this run found, did and still needs); the history of runs is
+`wiki/log.md`. Lead with the scene — what you found in their folder in plain terms, what you
 could read, what you could not, what you inferred and how sure you are — then
 the counts, then the gaps, each with why it matters and how to supply it. If
 private material was set aside, say so first. For an imported dissertation,

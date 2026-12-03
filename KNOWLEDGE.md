@@ -25,7 +25,7 @@ raw/          your sources — the AI reads, never edits
                 version-1.0-files.txt — the files of a finished dissertation
 wiki/         the structured knowledge the AI maintains from raw/ — you own this
   index.md      catalog + status line
-  log.md        what changed, newest first (appended, never replaced)
+  log.md        what changed, newest first: each entry is added at the top, and no entry is ever changed or removed
   overview.md   the project in one page
   glossary.md   your field's terms
   sources/      one page per source: claims, method, key quotes with page refs
@@ -120,7 +120,7 @@ machine-checkable: a page without it is a guess.
   `wiki/generated/` and never edits a page whose `generator:` is not its own
   (`dissertation-app-template/ingest`); `npm run ingest:check` says so if one
   was changed. This is a rule of this manual, not a field of
-  your spec. `log.md` is only ever appended.
+  your spec. `log.md` is newest first: each entry is added at the top, and no entry is ever changed or removed.
 
 ## The site's look
 

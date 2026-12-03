@@ -765,7 +765,7 @@ test("the assistant's run: the skill leaves no choice open on the lock, dates, t
   // one form of date
   assert.ok(ingest.includes('Every `<date>` this skill writes is the day of the run as `YYYY-MM-DD`'), 'the skill does not fix the form of a date');
   // the manifest's top lines, a second run, and a file moved but not yet committed
-  for (const needle of ['`Status: ingested`', '`Last ingest: <date>`', 'On a re-run, rewrite `raw/MANIFEST.md` whole', 'keep every row of an earlier run', 'rewrite the report whole', 'appended to `wiki/log.md`', 'a file moved into a category that git tracks and not yet committed is `yes`']) {
+  for (const needle of ['`Status: ingested`', '`Last ingest: <date>`', 'On a re-run, rewrite `raw/MANIFEST.md` whole', 'keep every row of an earlier run', 'rewrite the report whole', 'the history of runs is `wiki/log.md`', 'a file moved into a category that git tracks and not yet committed is `yes`']) {
     assert.ok(ingest.includes(needle), `the skill does not say: ${needle}`);
   }
   // the count is the check's own line, not npm's banner
@@ -802,4 +802,37 @@ test('review round 2: "Kept in git?" is yes only where git will track the file, 
     '`git add -f -- "raw/<category>/<file>.log"`',
   ]) assert.ok(skill.includes(needle), `the skill does not say: ${needle}`);
   assert.doesNotMatch(skill, /git does not ignore a `\.log` under a category folder/);
+});
+
+test("overseer's run: an author's log has a place, the manifest's top agrees with the shipped file, one log order, step 1 by the check, the containment form", () => {
+  const skill = read('.claude/skills/ingest/SKILL.md');
+  const flat = skill.replace(/\s+/g, ' ');
+  // (2) an author's own .log or .out: where it goes
+  const row = skill.split('\n').find((l) => l.startsWith('| `byproduct` |'));
+  assert.doesNotMatch(row, /goes by the rows above or is `unknown`/);
+  assert.ok(row.includes('to `raw/code/`, beside it') && row.includes('ask the author'), 'the byproduct row does not say where an author\'s log goes');
+  // (3) the skill names the shipped file's own lines
+  const shipped = PRISTINE['raw/MANIFEST.md'];
+  assert.ok(shipped.startsWith('# raw/ manifest\n'), 'the shipped manifest does not open with its heading');
+  assert.ok(shipped.includes('\nStatus: no ingest yet.\n'));
+  for (const needle of ['`# raw/ manifest`', '`Status: no ingest yet.`', '`Status: ingested`', '`Last ingest: <date>`']) {
+    assert.ok(flat.includes(needle), `the skill does not name the manifest line ${needle}`);
+  }
+  assert.doesNotMatch(flat, /The top of the file is two lines/);
+  assert.doesNotMatch(flat, /its `Status:` is not `no ingest yet`\)/);
+  // (4) one order for wiki/log.md, in the same words
+  const ORDER = 'newest first: each entry is added at the top, and no entry is ever changed or removed';
+  for (const doc of ['KNOWLEDGE.md', '.claude/skills/ingest/SKILL.md', '.claude/skills/import-manuscript/SKILL.md']) {
+    const text = read(doc).replace(/\s+/g, ' ');
+    assert.ok(text.includes(ORDER), `${doc} does not state the order of wiki/log.md`);
+    assert.doesNotMatch(text, /append(ed)? (to |a )?`?(wiki\/)?log\.md|log\.md` is only ever appended|appended, never replaced/, `${doc} still appends to log.md`);
+  }
+  // (5) step 1 runs in full when the check lists files unsorted, not when any file is there
+  const step0 = flat.slice(flat.indexOf('## 0. Orient'), flat.indexOf('## 1. Classify'));
+  assert.doesNotMatch(step0, /has anything besides its `\.dataimago-keep` placeholder\? Then/);
+  assert.ok(step0.includes('`npm run ingest:check` lists files unsorted in `raw/inbox/`? Then step 1 applies in full'), 'step 0 does not decide by the check');
+  // (6) the containment record's form
+  for (const needle of ['kind: ContentManifest', 'containment:', '- raw/private/<file>']) {
+    assert.ok(skill.includes(needle), `the skill does not give the containment form: ${needle}`);
+  }
 });
