@@ -20,7 +20,9 @@ pages). An R-package repo whose spec carries `vertical.rpkg.knowledge.wikiMode`
 is honoured; a dissertation spec never gains that field.
 
 Never modify a file's contents under `raw/`. Never open `raw/private/`. Never
-read a data file beyond its header row. Never fabricate.
+read a data file beyond its header row. Never fabricate. Every `<date>` this
+skill writes is the day of the run as `YYYY-MM-DD` (`2026-12-03`), in a
+record, a manifest, a status or a file name alike.
 
 **Stand-alone use (no repository yet).** This file also works as a prompt in
 any capable AI session over a folder on the author's machine. Then **classify
@@ -230,8 +232,14 @@ path from the repository root, alone in its cell (`raw/research/refs.bib`):
 `npm run ingest:check` counts a file as listed only when a cell is exactly its
 path. A folder the author brought as one item may have one row, its path ending
 in a slash (`raw/code/project/`), which lists every file under it; a category
-itself (`raw/code/`) lists nothing. Set `Status:` and `Last ingest:`
-at the top. If anything went to `raw/private/`, append each path to
+itself (`raw/code/`) lists nothing. "Kept in git?" says where the file will be,
+not what is committed: a file moved into a category and not yet committed is
+`yes`, because committing it is the author's (say so in the report). The top
+of the file is two lines, `Status: ingested` and `Last ingest: <date>`
+(`Status: stand-alone` in a stand-alone run). On a re-run, rewrite
+`raw/MANIFEST.md` whole: keep every row of an earlier run, its "Now at" updated
+if the file has moved since, add a row for each new item, and drop no row of a
+file that is still somewhere under `raw/`. If anything went to `raw/private/`, append each path to
 `.dataimago/content.yaml` → `spec.containment[]` (create the block if absent).
 Then put one sentence at the top of the report, by what the visibility check
 found:
@@ -347,10 +355,19 @@ naming this ingest) and append to `wiki/log.md`.
 
 ## 5. Propose refinements to the spec (imported dissertation only)
 
-If `thesis.manuscript.status` is `locked-v1`, the hub's short door filled the
-spec's prospective fields from what the author pasted — their abstract
-(research question, background, contribution) and their chapter titles
-(`thesis.chapters`). Those are the author's words, not placeholders.
+Only if `raw/manuscript/LOCKED.md` exists. The lock decides, not the spec: a
+spec may carry `vertical.dissertation.thesis.manuscript.status: locked-v1`
+(the hub's short door writes it) or have no such field at all, and either way
+this step runs when the lock is there and is skipped when it is not. The
+fields it compares are the spec's prospective fields under
+`vertical.dissertation.thesis`: `researchQuestion`, `background`,
+`contribution`, `chapters` and `methodology.summary`. The hub's short door may
+have filled them from what the author pasted, their abstract and their
+chapter titles; those are the author's words, not placeholders. A field
+still holding the template's prompt (such as "What is the central question
+your dissertation answers?" or the stock chapter list) is unset: its proposal
+gives `(unset: the template's prompt)` in place of the author's text. A field
+the spec does not have is not added: say so in the report as a gap.
 **Propose; do not write.** Do not edit `dataimago-spec.yaml` in this pass.
 
 Compare each of those fields with the manuscript itself: a sharper research
@@ -372,8 +389,10 @@ unless the manuscript has changed.
 
 ## 6. The report, and the gaps as work
 
-Write `wiki/analyses/ingest-report.md` **for the author, not for the machine**:
-lead with the scene — what you found in their folder in plain terms, what you
+Write `wiki/analyses/ingest-report.md` **for the author, not for the machine**.
+On a re-run, rewrite the report whole, for the state the repository is in now
+(what this run found, did and still needs); the history of runs is what is
+appended to `wiki/log.md`. Lead with the scene — what you found in their folder in plain terms, what you
 could read, what you could not, what you inferred and how sure you are — then
 the counts, then the gaps, each with why it matters and how to supply it. If
 private material was set aside, say so first. For an imported dissertation,
@@ -395,8 +414,9 @@ and that a chapter can be started from it on request. For each gap, file a work 
 in `.dataimago/work/wi-<date>-<slug>.yaml` (`createdBy: ai`, `discoveredFrom:
 ingest`), so the punch list lives where work lives.
 
-End with `npm run ingest:check` and paste its first line (the count) into the
-report. It can be red for three reasons, and each has its own answer:
+End with `npm run ingest:check` and paste the line that begins
+`ingest-check:` (the count) into the report; `npm run` prints its own lines
+before it, which are not the count. It can be red for three reasons, and each has its own answer:
 
 - **Un-ingested files** in a category: either ingest them or list them in
   `MANIFEST.md` with a reason. Never leave it red for this.
@@ -417,7 +437,15 @@ gaps, any file still waiting in `raw/inbox/` for their answer, and any
 proposal from their package still `proposed`), and — if
 `raw/manuscript/LOCKED.md` exists, `raw/inventory/version-1.0-files.txt` exists
 (with the dissertation's files in it, or with none because
-`node tools/book-home.mjs` prints `home: referenced`) and no `.qmd` chapters do — that the next step is `/import-manuscript`. If the
+`node tools/book-home.mjs` prints `home: referenced`) and no `.qmd` chapters do — that the next step is `/import-manuscript`,
+but only when there is a book folder to import into. Run
+`node tools/book-home.mjs` first. If it prints `no book folder: …`, or does
+not run, the next step is not `/import-manuscript` (it would import nothing):
+tell the author the message after the colon, or the message in
+`src/copy/book-home-not-run.txt`. If it prints `home: package` and the folder
+on its `package folder:` line is empty here (the submodule is not checked
+out), the book is not on disk: the next step is `git submodule update --init`
+from the top of the repository, then `/import-manuscript`. If the
 lock exists and version 1.0 has not arrived (step 1: `npm run ingest:check`
 prints `no file of a dissertation is in it yet` and `node tools/book-home.mjs`
 does not print `home: referenced`), the

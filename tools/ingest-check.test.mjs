@@ -693,3 +693,27 @@ test('/import-manuscript says /ingest would change nothing only when the inbox i
   assert.ok(!pre.slice(0, empty).includes('would change nothing'), '"would change nothing" is said before the inbox is known to be empty');
   assert.ok(pre.slice(empty).includes('would change nothing'));
 });
+
+test("the assistant's run: the skill leaves no choice open on the lock, dates, the manifest, the count and the hand-off", () => {
+  const ingest = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  // step 5 keys on the lock, and says what to do when the spec has no manuscript status
+  const step5 = ingest.slice(ingest.indexOf('## 5. Propose refinements'), ingest.indexOf('## 6.'));
+  assert.doesNotMatch(step5, /If `thesis\.manuscript\.status` is `locked-v1`/);
+  for (const needle of ['Only if `raw/manuscript/LOCKED.md` exists', 'no such field', 'The lock decides', 'still holding the template']) {
+    assert.ok(step5.includes(needle), `step 5 does not say: ${needle}`);
+  }
+  // one form of date
+  assert.ok(ingest.includes('Every `<date>` this skill writes is the day of the run as `YYYY-MM-DD`'), 'the skill does not fix the form of a date');
+  // the manifest's top lines, a second run, and a file moved but not yet committed
+  for (const needle of ['`Status: ingested`', '`Last ingest: <date>`', 'On a re-run, rewrite `raw/MANIFEST.md` whole', 'keep every row of an earlier run', 'rewrite the report whole', 'appended to `wiki/log.md`', 'a file moved into a category and not yet committed is `yes`']) {
+    assert.ok(ingest.includes(needle), `the skill does not say: ${needle}`);
+  }
+  // the count is the check's own line, not npm's banner
+  assert.doesNotMatch(ingest, /paste its first line/);
+  assert.ok(ingest.includes('the line that begins `ingest-check:`'), 'the skill does not say which line is the count');
+  // the hand-off names /import-manuscript only when there is a book folder to import into
+  const handOff = ingest.slice(ingest.indexOf('## 7. Hand-off'));
+  for (const needle of ['`node tools/book-home.mjs`', '`no book folder: …`', 'does not run', '`src/copy/book-home-not-run.txt`', '`git submodule update --init`']) {
+    assert.ok(handOff.includes(needle), `the hand-off does not say: ${needle}`);
+  }
+});
