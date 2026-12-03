@@ -96,6 +96,11 @@ machine-checkable: a page without it is a guess.
   missing from `raw/manuscript/`, with `git restore --source=<commit> --worktree
   -- "raw/manuscript/<file>"`, as git has it, byte for byte: that is not a rewrite
   of the manuscript, and the AI will never commit it for you.)
+  `/ingest` also keeps its own records under `raw/`, which are not your files:
+  `raw/MANIFEST.md` and the files of `raw/inventory/`, among them
+  `raw/inventory/package-proposals.md`, where it writes each proposal from your
+  R package and your answer to it. Beyond those records and the moves above, it
+  creates or changes no other file under `raw/`.
 - **Evidence or silence.** A claim you cannot cite to a `raw/` path (and, where
   it matters, a line or page) does not go in the wiki; open a gap instead. A
   page you accepted from your R package may also cite a path that

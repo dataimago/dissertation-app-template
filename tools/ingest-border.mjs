@@ -126,14 +126,21 @@ export function foreignPages(root) {
     .filter((p) => p.generator !== null && p.generator !== INGEST_GENERATOR);
 }
 
-/** The Proposals whose row in PROPOSALS has a Status starting with `accepted`. */
+/**
+ * The Proposals whose row in PROPOSALS has a Status starting with `accepted`:
+ * the Proposal cell only (the column the header row names, the second when
+ * there is no header), never an Id or a Rests on cell.
+ */
 function acceptedProposals(root) {
   if (!isFile(root, PROPOSALS)) return new Set();
   const accepted = new Set();
+  let column = 1;
   for (const row of readFileSync(join(root, PROPOSALS), 'utf8').split('\n')) {
     if (!row.trim().startsWith('|')) continue;
     const cells = row.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim().replace(/^`|`$/g, ''));
-    if (/^accepted\b/i.test(cells[cells.length - 1] ?? '')) for (const c of cells) accepted.add(c);
+    const header = cells.findIndex((c) => /^proposal$/i.test(c));
+    if (header !== -1) { column = header; continue; }
+    if (/^accepted\b/i.test(cells[cells.length - 1] ?? '') && cells[column]) accepted.add(cells[column]);
   }
   return accepted;
 }

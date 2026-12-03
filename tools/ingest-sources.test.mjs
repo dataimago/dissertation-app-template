@@ -410,6 +410,10 @@ test('a page written from the package or the generator\'s pages without an accep
     ['refused', { ...page, [PROPOSALS]: PROPOSALS_TABLE('refused 2026-12-03') }, false],
     ['from the generated pages, no record', fromGenerated, false],
     ['accepted', { ...page, [PROPOSALS]: PROPOSALS_TABLE('accepted 2026-12-03') }, true],
+    // only the Proposal cell of an accepted row is accepted: the page's path in
+    // another cell (an Id, a Rests on) of an accepted bibliography row is not a yes
+    ['accepted row of something else, the path in its Id', { ...page, [PROPOSALS]: `| Id | Proposal | Rests on | Status |\n|---|---|---|---|\n| wiki/methods/fit-model.md | R-janepkg | ${PKG}/DESCRIPTION | accepted 2026-12-03 |\n` }, false],
+    ['accepted row of something else, the path in its Rests on', { ...page, [PROPOSALS]: `| Id | Proposal | Rests on | Status |\n|---|---|---|---|\n| pp-9 | wiki/methods/other.md | wiki/methods/fit-model.md | accepted 2026-12-03 |\n` }, false],
   ]) {
     withRoot(committed(SPECS.linked, BEFORE), (root) => {
       put(root, files);
@@ -527,6 +531,18 @@ test('a citation built from DESCRIPTION or inst/CITATION copies only fields the 
   // the message for a folder with no DESCRIPTION fits both a linked package and a new one
   assert.ok(!copy('ingest-not-an-r-package.txt').includes('linked package'), 'the message calls every package a linked package');
   assert.match(copy('ingest-not-an-r-package.txt'), /Your R package's folder/);
+});
+
+test('the raw/ rule in both manuals names the one record /ingest keeps for the package proposals', () => {
+  const agents = read('AGENTS.md');
+  const rule = agents.slice(agents.indexOf('- **`raw/` is read-only for you.**'), agents.indexOf('\n- **', agents.indexOf('- **`raw/` is read-only for you.**') + 1)).replace(/\s+/g, ' ');
+  const knowledge = read('KNOWLEDGE.md').replace(/\s+/g, ' ');
+  const rules = knowledge.slice(knowledge.indexOf('## Rules'));
+  for (const [name, text] of [['AGENTS.md', rule], ['KNOWLEDGE.md', rules]]) {
+    assert.ok(text.includes(PROPOSALS), `${name}: the raw/ rule does not name ${PROPOSALS}`);
+    assert.match(text, /its own records/, name);
+    assert.match(text, /no other file under `raw\/`/, name);
+  }
 });
 
 test('review round 3: one rule for which accepted rows are bibliography entries, in the skill and in AGENTS.md', () => {
