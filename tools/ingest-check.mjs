@@ -162,7 +162,7 @@ if (gone.length) {
   for (const f of gone) console.log('  raw/manuscript/' + f);
 }
 if (notArrived) {
-  console.log("raw/manuscript/ is locked and no file of a dissertation is in it yet (LOCKED.md, .gitkeep and build byproducts are not counted). Unless the dissertation stays in a referenced repository, version 1.0 has not arrived: put the dissertation's files in raw/inbox/ and run /ingest.");
+  console.log("raw/manuscript/ is locked and no file of a dissertation is in it yet (LOCKED.md, .gitkeep, build byproducts and .log or .out files are not counted). Unless the dissertation stays in a referenced repository, version 1.0 has not arrived: put the dissertation's files in raw/inbox/ and run /ingest.");
 }
 // 4. The border in wiki/.
 const border = borderChanges(root);

@@ -170,14 +170,14 @@ dissertation and nothing else. By the state step 0 found:
   the dissertation, write `raw/inventory/version-1.0-files.txt`: a first
   line `# The files of version 1.0, recorded by /ingest on <date>`, then one
   line per file under `raw/manuscript/`, as its path relative to that folder,
-  sorted, leaving out `LOCKED.md`, `.gitkeep` and build byproducts (the
-  `byproduct` row: they are not part of version 1.0, and the check does not
-  count them). Write it too, with no file
+  sorted, leaving out `LOCKED.md`, `.gitkeep`, build byproducts and every `.log` or `.out` (the
+  `byproduct` row, and a log with no source beside it: none is part of
+  version 1.0, and the check does not count them). Write it too, with no file
   lines, when `node tools/book-home.mjs` prints `home: referenced` (the
   dissertation stays in the referenced repository). Whether the folder holds a file of the dissertation is the
   check's to say, by the same rule that leaves files out of the record
-  (`LOCKED.md`, the `.gitkeep` every repository starts with and build
-  byproducts are not one): if `npm run ingest:check` prints `no file of a
+  (`LOCKED.md`, the `.gitkeep` every repository starts with, build
+  byproducts and every `.log` or `.out` are not one): if `npm run ingest:check` prints `no file of a
   dissertation is in it yet` and `node tools/book-home.mjs` does not print
   `home: referenced`, version 1.0 has not arrived: write no record. Say so in the report and in
   the hand-off (step 7): the author puts the dissertation's files in
@@ -189,7 +189,8 @@ dissertation and nothing else. By the state step 0 found:
   `Status: no ingest yet.`). That
   repository was set up before this record existed. Show the author the list
   you would write, from what the folder holds now, in the same form and
-  leaving out the same files (`LOCKED.md`, `.gitkeep`, build byproducts), and
+  leaving out the same files (`LOCKED.md`, `.gitkeep`, build byproducts, every
+  `.log` or `.out`), and
   write it only after their yes: what is in the folder now may hold a file
   that was never part of version 1.0. If they say a file in it is not, leave
   its line out; the check then reports that file as added after version 1.0,
@@ -207,7 +208,7 @@ dissertation and nothing else. By the state step 0 found:
   relative to `raw/manuscript/`. Change no other line of the record.
 
 `npm run ingest:check` compares the folder with the record (`LOCKED.md`,
-`.gitkeep` and build byproducts aside). Either difference is the author's to
+`.gitkeep`, build byproducts and every `.log` or `.out` aside). Either difference is the author's to
 settle: you change nothing in `raw/manuscript/`, and nothing in the record,
 until they have answered.
 

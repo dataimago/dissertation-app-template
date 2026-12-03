@@ -129,13 +129,17 @@ export function placeFor(rel, state = {}, hasSource = () => false) {
 /**
  * Is this file under raw/manuscript/ a file of version 1.0? `f` is its path
  * below that folder. The lock itself (LOCKED.md at the top of the folder), a
- * .gitkeep and build byproducts are not: the list of version 1.0 leaves them
- * out, the check does not count them, and a folder holding nothing else holds
- * no dissertation. This is the one place that says so.
+ * .gitkeep, build byproducts and every .log or .out are not: the list of
+ * version 1.0 leaves them out, the check does not count them, and a folder
+ * holding nothing else holds no dissertation. A .log or .out is never one,
+ * with its source beside it (build output) or without (an author's log, which
+ * is not the dissertation either). This is the one place that says so.
  */
 export function isVersionOneFile(f, hasSource = () => false) {
   const parts = String(f).split('/');
-  return f !== 'LOCKED.md' && parts[parts.length - 1] !== '.gitkeep' && placeFor(f, {}, hasSource)?.class !== 'byproduct';
+  const name = parts[parts.length - 1];
+  if (f === 'LOCKED.md' || name === '.gitkeep' || /\.(log|out)$/i.test(name)) return false;
+  return placeFor(f, {}, hasSource)?.class !== 'byproduct';
 }
 
 /** A path without its last extension, the extension compared in lower case. */

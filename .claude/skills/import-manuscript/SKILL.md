@@ -21,7 +21,8 @@ after version 1.0 was recorded or a listed file missing from it, stop and run
 difference there. If that list is missing, or lists no file, read what
 `npm run ingest:check` says before you send the author anywhere. The check, not
 you, decides whether the folder holds a dissertation: `LOCKED.md`, the
-`.gitkeep` every repository starts with and build byproducts are not one.
+`.gitkeep` every repository starts with, build byproducts and every `.log` or
+`.out` are not one.
 
 - `node tools/book-home.mjs` prints `home: referenced` (the dissertation stays
   in the referenced repository): a list with no file lines is right, and you

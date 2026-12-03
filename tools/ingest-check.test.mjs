@@ -349,7 +349,7 @@ test("the author's ignore list cannot hide a file added to the locked folder", (
 test('the skill changes nothing in the locked folder without a yes, and records the same files the check compares', () => {
   const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
   // the record leaves out what the check leaves out
-  assert.ok(skill.includes('leaving out `LOCKED.md`, `.gitkeep` and build byproducts'), 'the record rule does not leave out byproducts');
+  assert.ok(skill.includes('leaving out `LOCKED.md`, `.gitkeep`, build byproducts'), 'the record rule does not leave out byproducts');
   // no restore command is given to run on being told only
   assert.ok(!skill.includes('`git checkout -- raw/manuscript/<file>`), after telling'), 'a restore still runs without a yes');
   const at = skill.indexOf('A file it reports as missing');
@@ -835,4 +835,38 @@ test("overseer's run: an author's log has a place, the manifest's top agrees wit
   for (const needle of ['kind: ContentManifest', 'containment:', '- raw/private/<file>']) {
     assert.ok(skill.includes(needle), `the skill does not give the containment form: ${needle}`);
   }
+});
+
+test('review round 3: a .log or .out never counts as a version 1.0 file, with or without its source beside it', () => {
+  for (const f of ['thesis.log', 'analysis.out', 'missfont.log', 'sub/thesis.log']) {
+    assert.equal(isVersionOneFile(f), false, f);
+    assert.equal(isVersionOneFile(f, () => true), false, `${f}, its source beside it`);
+  }
+  assert.equal(isVersionOneFile('thesis.tex'), true);
+  // a locked folder holding only a log: version 1.0 has not arrived
+  for (const only of ['thesis.log', 'analysis.out']) {
+    const root = repo({ 'raw/manuscript/LOCKED.md': VERSION_ONE['LOCKED.md'], [`raw/manuscript/${only}`]: 'invented\n' });
+    try {
+      const { out } = check(root);
+      assert.ok(out.includes('no file of a dissertation is in it yet'), `${only}: ${out}`);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }
+  // a real source beside its log: the source counts, the log does not
+  const root = repo({ 'raw/manuscript/LOCKED.md': VERSION_ONE['LOCKED.md'], 'raw/manuscript/thesis.tex': VERSION_ONE['thesis.tex'], 'raw/manuscript/thesis.log': '' });
+  try {
+    assert.doesNotMatch(check(root).out, /no file of a dissertation is in it yet/);
+    // the record lists the source alone, and the check agrees with it
+    mkdirSync(join(root, 'raw', 'inventory'), { recursive: true });
+    writeFileSync(join(root, 'raw', ...VERSION_ONE_RECORD.split('/')), '# The files of version 1.0, recorded by /ingest on 2026-12-03\nthesis.tex\n');
+    listInManifest(root, [['raw/inbox/thesis.tex', 'manuscript', 'raw/manuscript/thesis.tex']]);
+    const { status, out } = check(root);
+    assert.equal(status, 0, out);
+    assert.doesNotMatch(out, /raw\/manuscript\/thesis\.log/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+  // a lone log left in the locked folder after the record is not "added to version 1.0"
+  const later = lockedRepo({ 'raw/manuscript/analysis.log': 'invented\n' });
+  try { assert.doesNotMatch(check(later).out, /added after version 1\.0 was recorded/); } finally { rmSync(later, { recursive: true, force: true }); }
+  // and the skill leaves them out of the record in the same words
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  assert.ok(skill.includes('leaving out `LOCKED.md`, `.gitkeep`, build byproducts and every `.log` or `.out`'), 'the record rule does not leave out every .log and .out');
 });
