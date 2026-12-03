@@ -717,3 +717,17 @@ test("the assistant's run: the skill leaves no choice open on the lock, dates, t
     assert.ok(handOff.includes(needle), `the hand-off does not say: ${needle}`);
   }
 });
+
+test('the skill and AGENTS.md name every reason the check is red, the border and a git failure included', () => {
+  const ingest = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  const step6 = ingest.slice(ingest.indexOf('End with `npm run ingest:check`'), ingest.indexOf('## 7.'));
+  assert.doesNotMatch(step6, /red for three reasons/);
+  for (const needle of ['red for four reasons', '**The border in `wiki/`**', '`put back:`', 'could not be checked']) {
+    assert.ok(step6.includes(needle), `step 6 does not say: ${needle}`);
+  }
+  const row = read('AGENTS.md').split('\n').find((l) => l.startsWith('| `tools/ingest-check.mjs` |'));
+  assert.ok(row.includes('could not be checked'), "AGENTS.md's row for the check does not say a git failure is red");
+  // one form of date, and a work item's id is the one place it loses its dashes
+  assert.doesNotMatch(ingest, /a status or a file name alike/);
+  assert.ok(ingest.includes("a work item's id and file name (step 6) carry it without dashes"));
+});

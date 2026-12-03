@@ -22,7 +22,8 @@ is honoured; a dissertation spec never gains that field.
 Never modify a file's contents under `raw/`. Never open `raw/private/`. Never
 read a data file beyond its header row. Never fabricate. Every `<date>` this
 skill writes is the day of the run as `YYYY-MM-DD` (`2026-12-03`), in a
-record, a manifest, a status or a file name alike.
+record, a manifest or a status alike; a work item's id and file name (step 6)
+carry it without dashes.
 
 **Stand-alone use (no repository yet).** This file also works as a prompt in
 any capable AI session over a folder on the author's machine. Then **classify
@@ -458,7 +459,7 @@ On a re-run, a gap that already has a work item gets no second one.
 
 End with `npm run ingest:check` and paste the line that begins
 `ingest-check:` (the count) into the report; `npm run` prints its own lines
-before it, which are not the count. It can be red for three reasons, and each has its own answer:
+before it, which are not the count. It can be red for four reasons, and each has its own answer:
 
 - **Un-ingested files** in a category: either ingest them or list them in
   `MANIFEST.md` with a reason. Never leave it red for this.
@@ -471,6 +472,12 @@ before it, which are not the count. It can be red for three reasons, and each ha
   for git recorded as step 1 says, may stay.
 - **`raw/manuscript/` differs from the record of version 1.0**: step 1,
   "Version 1.0 is filled once". It needs the author's yes, so report it.
+- **The border in `wiki/`**: step 3, "From the R package and the generator's
+  pages". Report each refused path with its `put back:` line; never clear it
+  yourself. If the check says the border could not be checked (git did not
+  answer inside this repository), report that with git's message: it is the
+  author's to fix, and the ingest is not complete until the check can see the
+  border.
 
 ## 7. Hand-off
 
