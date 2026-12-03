@@ -80,12 +80,16 @@ const PACKAGE_ROOT = /^packages\/r-packages\/(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
 /**
  * @typedef {{ status: 'ok' | 'referenced', home: 'app' | 'package' | 'referenced',
  *   inPackage: boolean, bookFolder: string, chapters: string, pathInRepo: string,
- *   packageFolder: string | null, linkedPackage: string | null }} NamedHome
+ *   packageFolder: string | null, linkedPackage: string | null,
+ *   linkedElsewhere: boolean }} NamedHome
  *   `bookFolder` holds `_quarto.yml`, from this repository's root; `pathInRepo`
  *   is the same folder inside the repository that holds it (what that
  *   repository's build watches); `packageFolder` is the submodule, for
  *   `home: package` only; `linkedPackage` is an existing package the author
  *   linked, for `home: app` only, to be read and never written in.
+ *   `linkedElsewhere` is true when the spec links an existing package at a
+ *   folder that is not packages/r-packages/<name>: no package is named, and
+ *   /ingest says why (tools/ingest-sources.mjs); nothing prints the path.
  * @typedef {{ status: 'predates-beta' | 'unsupported-book-folder' }} Refusal
  * @typedef {NamedHome | Refusal} BookHome
  */
@@ -222,9 +226,10 @@ function packageRoot(pkg) {
  * @param {string} bookFolder
  * @param {string | null} packageFolder
  * @param {string | null} [linkedPackage]
+ * @param {boolean} [linkedElsewhere]
  * @returns {NamedHome}
  */
-function at(home, bookFolder, packageFolder, linkedPackage = null) {
+function at(home, bookFolder, packageFolder, linkedPackage = null, linkedElsewhere = false) {
   return {
     status: home === 'referenced' ? 'referenced' : 'ok',
     home,
@@ -234,6 +239,7 @@ function at(home, bookFolder, packageFolder, linkedPackage = null) {
     pathInRepo: home === 'package' ? BOOK_FOLDER.package : BOOK_FOLDER.app,
     packageFolder,
     linkedPackage,
+    linkedElsewhere,
   };
 }
 
@@ -256,8 +262,9 @@ export function bookHome(specText) {
     case 'app': {
       if (!pathIs(BOOK_FOLDER.app)) return UNSUPPORTED;
       // An existing package linked: named to be read, at the built form only.
-      const linkedPackage = pkg && (pkg.name || pkg.submodulePath) ? packageRoot(pkg) : null;
-      return at('app', BOOK_FOLDER.app, null, linkedPackage);
+      const linked = Boolean(pkg && (pkg.name || pkg.submodulePath));
+      const linkedPackage = linked ? packageRoot(pkg) : null;
+      return at('app', BOOK_FOLDER.app, null, linkedPackage, linked && !linkedPackage);
     }
     case 'package': {
       if (!pkg || (!pkg.name && !pkg.submodulePath)) return PREDATES;

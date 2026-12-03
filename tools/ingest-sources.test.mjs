@@ -639,3 +639,29 @@ test('inside a work tree, a git failure turns the check red and says the border 
     }
   });
 });
+
+test('an existing wiki/generated/ with no pages has a line of its own, not "there is no folder"', () => {
+  for (const files of [{}, inPackage(PACKAGE)]) {
+    withRoot(repo(SPECS.linked, files), (root) => {
+      mkdirSync(join(root, GENERATED, 'janepkg'), { recursive: true });
+      assert.equal(lines(sources(root).out).at(-1), `generated: none: ${copy('ingest-generated-empty.txt')}`);
+    });
+  }
+  assert.match(copy('ingest-generated-empty.txt'), /holds no pages/);
+  assert.doesNotMatch(copy('ingest-generated-empty.txt'), /There is no wiki\/generated\/ folder/);
+});
+
+test('a package linked outside packages/r-packages/<name> is not read, and the line says why without repeating its path', () => {
+  for (const path of ['raw/private', 'vendor/janepkg', '../outside']) {
+    const linkedAt = spec(['case: extension', 'rPackage:', '  name: janepkg', `  submodulePath: ${path}`, 'referencedRepo: null', 'quartoHome:', '  repo: app', '  path: thesis']);
+    withRoot(repo(linkedAt, inPackage(PACKAGE)), (root) => {
+      const first = lines(sources(root).out)[0];
+      assert.equal(first, `package: none: ${copy('ingest-package-not-at-built-path.txt')}`);
+      assert.ok(!first.includes(path), first);
+    });
+  }
+  assert.match(copy('ingest-package-not-at-built-path.txt'), /packages\/r-packages\/<name>/);
+  assert.doesNotMatch(copy('ingest-package-not-at-built-path.txt'), /No R package is linked/);
+  // a spec with no package keeps its own line
+  withRoot(repo(SPECS.none), (root) => assert.equal(lines(sources(root).out)[0], `package: none: ${copy('ingest-no-package.txt')}`));
+});

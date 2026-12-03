@@ -1,0 +1,1 @@
+There is a wiki/generated/ folder, but it holds no pages: dataimago::ai() has not written any there yet, so there are none to read.

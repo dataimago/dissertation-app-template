@@ -3,7 +3,7 @@
 // answer the same way. tools/book-home.test.mjs runs each of the three against
 // every row. A row is a whole dataimago-spec.yaml as text (what an author's
 // file holds, hand edits included) and what must be named:
-//   { book, home, packageFolder?, linkedPackage? }   the book folder, or
+//   { book, home, packageFolder?, linkedPackage?, linkedElsewhere? }   the book folder, or
 //   { refusal }                      which message (a file name in src/copy/).
 // Add a row here when a new spelling turns up; never add a second table.
 
@@ -17,6 +17,9 @@ const IN_PACKAGE = { book: `${PKG}/ui/www`, home: 'package', packageFolder: PKG 
 // An existing package the author linked: the book is thesis/ here, and the
 // package is named only so that /ingest can read it; nothing writes in it.
 const LINKED = { ...THESIS, linkedPackage: PKG };
+// A package linked at a folder that is not packages/r-packages/<name>: not
+// named, and not read, but known to be there, so /ingest can say why.
+const ELSEWHERE = { ...THESIS, linkedElsewhere: true };
 
 /**
  * A spec as the hub writes it (block style, two-space indent). `source` is the
@@ -103,7 +106,7 @@ export const FIXTURES = [
   {
     name: 'an existing package linked at a path under raw/: the book is still thesis/, and no package folder is named',
     spec: linked(rPackage('raw/private')),
-    expect: THESIS,
+    expect: ELSEWHERE,
   },
   // ── An existing package linked: named only at packages/r-packages/<name> ──
   { name: 'linked: submodulePath absent is packages/r-packages/<name>', spec: linked(rPackage(null)), expect: LINKED },
@@ -113,9 +116,9 @@ export const FIXTURES = [
   ...['raw', 'raw/janepkg', '../raw/private', 'packages/r-packages/..', 'packages/r-packages/a/b', '/abs/pkg', 'vendor/janepkg', 'false'].map((submodulePath) => ({
     name: `linked: package folder ${JSON.stringify(submodulePath)} is not named, and the book is still thesis/`,
     spec: linked(rPackage(submodulePath)),
-    expect: THESIS,
+    expect: ELSEWHERE,
   })),
-  { name: 'linked: no submodulePath and a name that climbs out is not named', spec: linked(rPackage(null, '../../raw')), expect: THESIS },
+  { name: 'linked: no submodulePath and a name that climbs out is not named', spec: linked(rPackage(null, '../../raw')), expect: ELSEWHERE },
   {
     name: 'linked: an rPackage with neither name nor submodulePath names no package',
     spec: linked(['rPackage:', '  submoduleUrl: https://github.com/jane/janepkg']),
