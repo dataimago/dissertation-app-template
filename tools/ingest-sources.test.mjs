@@ -71,6 +71,7 @@ const SPECS = {
   // The new R package dissertation.ai made; the book is in it.
   newPackage: spec(['case: retrofit', 'rPackage:', '  name: janepkg', `  submodulePath: ${PKG}`, 'referencedRepo: null', 'quartoHome:', '  repo: package', '  path: ui/www']),
   none: spec(['case: no-r', 'rPackage: null', 'referencedRepo: null', 'quartoHome:', '  repo: app', '  path: thesis']),
+  referenced: spec(['case: extension', 'rPackage: null', 'referencedRepo:', '  url: https://github.com/jane/diss', 'quartoHome:', '  repo: referenced']),
   // A spec book-home.mjs refuses.
   old: spec(['case: no-r', 'rPackage: null']),
 };
@@ -142,7 +143,7 @@ test('a linked package, no generated folder: the package files are listed, and t
     const { status, out, err } = sources(root);
     assert.equal(err, '');
     assert.equal(status, 0);
-    assert.deepEqual(lines(out), [...packageBlock(PKG, READ_FROM_PACKAGE), `generated: none: ${copy('ingest-no-generated-pages.txt')}`]);
+    assert.deepEqual(lines(out), [...packageBlock(PKG, READ_FROM_PACKAGE), `generated: none: ${copy('ingest-no-generated-pages-package.txt')}`]);
   });
 });
 
@@ -163,6 +164,24 @@ test('no linked package: said plainly, and a generated folder is still listed', 
   withRoot(repo(SPECS.none), (root) => {
     assert.deepEqual(lines(sources(root).out), [`package: none: ${copy('ingest-no-package.txt')}`, `generated: none: ${copy('ingest-no-generated-pages.txt')}`]);
   });
+});
+
+test('review round 1: no "none" line sends /ingest to read what was not listed', () => {
+  // no package listed: the generated line does not speak of the package's files
+  assert.doesNotMatch(copy('ingest-no-generated-pages.txt'), /package/i);
+  assert.match(copy('ingest-no-generated-pages-package.txt'), /package's own files/);
+  for (const [specText, files] of [[SPECS.none, {}], [SPECS.linked, {}], [SPECS.linked, inPackage({ 'README.md': '# not a package\n' })], [SPECS.old, {}]]) {
+    withRoot(repo(specText, files), (root) => {
+      assert.equal(lines(sources(root).out).at(-1), `generated: none: ${copy('ingest-no-generated-pages.txt')}`);
+    });
+  }
+  // a referenced whole-dissertation repository is still read in place: its line says so
+  withRoot(repo(SPECS.referenced), (root) => {
+    assert.deepEqual(lines(sources(root).out), [`package: none: ${copy('ingest-referenced-no-package.txt')}`, `generated: none: ${copy('ingest-no-generated-pages.txt')}`]);
+  });
+  assert.match(copy('ingest-referenced-no-package.txt'), /referenced repository/);
+  assert.match(copy('ingest-referenced-no-package.txt'), /in place/);
+  assert.doesNotMatch(copy('ingest-no-package.txt'), /referenced/);
 });
 
 test('the new R package dissertation.ai made is read the same way, and its book is not among what is read', () => {
@@ -272,6 +291,47 @@ test('a page added, changed or removed under wiki/generated/ is red, staged or n
       assert.equal(status, 1, `${name}: ${out}`);
       assert.match(out, BORDER, name);
       assert.match(out, new RegExp(`  ${GENERATED}/(janepkg|otherpkg)/\\S+ \\(under ${GENERATED}/\\)`), name);
+    });
+  }
+});
+
+/** The commands the check printed to put a path back, one per refused path. */
+const remedies = (out) => [...out.matchAll(/^    put back: (git .*)$/gm)].map((m) => m[1]);
+
+test('review round 1: the border names one command per path, never a whole-tree restore or clean, and it puts back only that path', () => {
+  const cases = {
+    'changed, tracked': (root) => put(root, { [`${GENERATED}/janepkg/overview.md`]: seeded('rewritten') }),
+    'removed, tracked': (root) => unlinkSync(join(root, GENERATED, 'janepkg', 'index.md')),
+    'changed and staged': (root) => {
+      put(root, { [`${GENERATED}/janepkg/overview.md`]: seeded('staged') });
+      git(root, 'add', '--', `${GENERATED}/janepkg/overview.md`);
+    },
+    'new, untracked, a name with a space': (root) => put(root, { [`${GENERATED}/janepkg/my notes.md`]: seeded('new') }),
+    'new and staged': (root) => {
+      put(root, { [`${GENERATED}/janepkg/staged-new.md`]: seeded('new') });
+      git(root, 'add', '--', `${GENERATED}/janepkg/staged-new.md`);
+    },
+    'a page of another generator, edited': (root) => put(root, { 'wiki/notes/rpkg-summary.md': seeded('edited') }),
+  };
+  for (const [name, act] of Object.entries(cases)) {
+    withRoot(committed(SPECS.linked, BEFORE), (root) => {
+      const before = snapshot(join(root, 'wiki'));
+      // the author's own work elsewhere, which no remedy may touch
+      put(root, { 'wiki/arguments/my-claim.md': '---\ntitle: My claim, revised\ncurated: true\n---\n', 'wiki/arguments/new-idea.md': 'untracked work of the author\n' });
+      act(root);
+      const { status, out } = check(root);
+      assert.equal(status, 1, `${name}: ${out}`);
+      const commands = remedies(out);
+      assert.equal(commands.length, 1, `${name}: ${out}`);
+      assert.match(commands[0], / -- '[^']+'$/, `${name}: the command names its path`);
+      assert.match(out, /dataimago::ai\(\)[^\n]*commit it/, `${name}: a change ai() made is kept, not put back`);
+      spawnSync('sh', ['-c', commands[0]], { cwd: root });
+      assert.equal(check(root).status, 0, `${name}: ${check(root).out}`);
+      // the author's work is untouched; everything else is as committed
+      assert.equal(readFileSync(join(root, 'wiki/arguments/new-idea.md'), 'utf8'), 'untracked work of the author\n');
+      assert.match(readFileSync(join(root, 'wiki/arguments/my-claim.md'), 'utf8'), /revised/);
+      const after = snapshot(join(root, 'wiki')).filter(([f]) => !f.startsWith('arguments/'));
+      assert.deepEqual(after, before.filter(([f]) => !f.startsWith('arguments/')), name);
     });
   }
 });
@@ -387,6 +447,23 @@ test('the skill runs the tool, keeps the border and asks one proposal at a time'
   }
 });
 
+test('review round 1: a re-run keeps every answer, and an accepted bibliography entry has a procedure that copies it', () => {
+  const skill = read('.claude/skills/ingest/SKILL.md');
+  // compared with the lines joined, as a reader reads them
+  const step = skill.slice(skill.indexOf('### From the R package'), skill.indexOf('## 4. Synthesis')).replace(/\s+/g, ' ');
+  assert.match(step, /keep every row already there with its status/);
+  assert.match(step, /`proposed` only for a new row/);
+  assert.match(step, /never changes an `accepted` or `refused` status without the author/);
+  // AGENTS.md's request takes the accepted rows, by the same key rules
+  const agents = read('AGENTS.md');
+  const request = agents.slice(agents.indexOf('- **"Add my references to the thesis"**'), agents.indexOf('\n- **', agents.indexOf('- **"Add my references to the thesis"**') + 1));
+  assert.ok(request.includes(PROPOSALS), 'the references request does not read the proposals record');
+  assert.match(request, /accepted/);
+  assert.match(request, /Rests on/);
+  // and the skill sends the author to that same request
+  assert.ok(step.includes('Add my references to the thesis'));
+});
+
 test('the manuals agree: KNOWLEDGE.md and AGENTS.md place the generator\'s folder and the linked package line', () => {
   const knowledge = read('KNOWLEDGE.md');
   assert.ok(knowledge.includes('generated/'), 'KNOWLEDGE.md\'s layout has no generated/');
@@ -395,7 +472,8 @@ test('the manuals agree: KNOWLEDGE.md and AGENTS.md place the generator\'s folde
   assert.ok(agents.includes('linked package:'), 'AGENTS.md does not name the linked package line');
   assert.ok(agents.includes(`${GENERATED}/`), 'AGENTS.md does not name the generator\'s folder');
   // the new files are licensed and run
-  for (const f of ['tools/ingest-sources.mjs', 'tools/ingest-border.mjs', 'tools/ingest-sources.test.mjs', 'src/copy/ingest-no-package.txt']) {
+  const copies = readdirSync(join(REPO, 'src', 'copy')).filter((n) => n.startsWith('ingest-')).map((n) => `src/copy/${n}`);
+  for (const f of ['tools/ingest-sources.mjs', 'tools/ingest-border.mjs', 'tools/ingest-sources.test.mjs', ...copies]) {
     assert.ok(read('REUSE.toml').includes(`"${f}"`), `REUSE.toml does not list ${f}`);
   }
   assert.ok(JSON.parse(read('package.json')).scripts.test.includes('tools/ingest-sources.test.mjs'));

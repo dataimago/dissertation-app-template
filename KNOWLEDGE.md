@@ -47,7 +47,9 @@ thesis/       your chapters as .qmd (no R package, or an existing one; a referen
   exists), it also reads what `node tools/ingest-sources.mjs` lists, in place and
   without changing it, and proposes pages and bibliography entries from it one
   by one in `raw/inventory/package-proposals.md`: it writes a page only after
-  your yes. Idempotent: re-run it whenever you add material.
+  your yes, keeps your answers on a re-run, and an entry you accepted reaches
+  `references.bib` when you ask "Add my references to the thesis".
+  Idempotent: re-run it whenever you add material.
 - **Import manuscript (`/import-manuscript`)** — only if `raw/manuscript/LOCKED.md`
   exists: derive version 1.0 of your chapters as `.qmd` from your sources
   (`.tex`, `.Rnw`, `.docx`; PDF last). `raw/manuscript/` stays authoritative.

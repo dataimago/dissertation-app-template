@@ -142,10 +142,16 @@ export function unacceptedPages(root) {
   });
 }
 
+/** A path as one shell word, for a command the author may copy. */
+const quoted = (path) => `'${path.replace(/'/g, `'\\''`)}'`;
+
 /**
  * What changed in wiki/ since the last commit (staged, unstaged or new) that
- * /ingest may not change: [{ path, why }]. `checked` is false outside a git
- * repository, where there is nothing to compare with.
+ * /ingest may not change: [{ path, why, fix }]. `fix` puts back that one path
+ * and nothing else: restored from the last commit if it is there, otherwise
+ * removed from the index and the folder (staged) or from the folder
+ * (untracked). `checked` is false outside a git repository, where there is
+ * nothing to compare with.
  */
 export function borderChanges(root) {
   const git = (...args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -154,10 +160,15 @@ export function borderChanges(root) {
   const status = git('status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames', '--', 'wiki');
   if (status.status !== 0) return { checked: false, violations: [] };
   const changed = status.stdout.split('\0').filter(Boolean).map((entry) => entry.slice(3));
+  const fix = (path) => {
+    if (git('cat-file', '-e', `HEAD:${path}`).status === 0) return `git restore --source=HEAD --staged --worktree -- ${quoted(path)}`;
+    if (git('ls-files', '--error-unmatch', '--', path).status === 0) return `git rm --quiet -f -- ${quoted(path)}`;
+    return `git clean -f -- ${quoted(path)}`;
+  };
   const violations = [];
   for (const path of [...new Set(changed)].sort()) {
     if (path.startsWith(`${GENERATED}/`)) {
-      violations.push({ path, why: `under ${GENERATED}/` });
+      violations.push({ path, why: `under ${GENERATED}/`, fix: fix(path) });
       continue;
     }
     if (!isPage(path)) continue;
@@ -165,7 +176,7 @@ export function borderChanges(root) {
     const was = before.status === 0 ? generatorOf(before.stdout) : null;
     const now = existsSync(join(root, path)) ? generatorOf(readFileSync(join(root, path), 'utf8')) : null;
     const foreign = [was, now].find((g) => g !== null && g !== INGEST_GENERATOR);
-    if (foreign) violations.push({ path, why: `generator: ${foreign}` });
+    if (foreign) violations.push({ path, why: `generator: ${foreign}`, fix: fix(path) });
   }
   return { checked: true, violations };
 }

@@ -270,8 +270,11 @@ Only when step 0's `node tools/ingest-sources.mjs` listed files under
 write**:
 
 1. Write `raw/inventory/package-proposals.md`: a table with the columns
-   `Id | Proposal | Rests on | Status`, one row per proposal, `Status`
-   `proposed`. A proposal is a page on the author's side of `wiki/` (a
+   `Id | Proposal | Rests on | Status`, one row per proposal. On a re-run,
+   keep every row already there with its status, and write `proposed` only
+   for a new row: the record is the author's answers, and `/ingest` never
+   changes an `accepted` or `refused` status without the author saying so in
+   this session. A proposal is a page on the author's side of `wiki/` (a
    `sources/` page for a file of the package, a `methods/` page for what a
    documented function computes, or a `[[link]]` from one of your pages to a
    page under `wiki/generated/`), or a bibliography entry (the package's own
@@ -290,10 +293,13 @@ write**:
 3. Write only what was accepted: each accepted page, outside
    `wiki/generated/`, with `generator: dissertation-app-template/ingest` and
    `sources:` naming the files it rests on. You write no bibliography entry:
-   an accepted one is listed in the report, and the author's request "Add my
-   references to the thesis" (`AGENTS.md`) copies it into `references.bib`.
+   an accepted one is listed in the report, and when the author asks "Add my
+   references to the thesis", that request (`AGENTS.md`) reads the
+   `accepted` rows of this record and proposes the `references.bib` edit, by
+   the same key rules as a `.bib` in `raw/research/`.
 4. A re-run never proposes a refused row again unless a file it rests on has
-   changed.
+   changed; then it is asked again as a new row, `proposed`, and the refused
+   row stays as it was.
 
 `npm run ingest:check` refuses what crosses this border: anything changed
 under `wiki/generated/` since the last commit, a changed page whose

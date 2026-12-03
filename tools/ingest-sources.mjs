@@ -42,16 +42,19 @@ try {
 }
 const home = bookHome(specText);
 const out = [];
+let packageListed = false;
 
 if (home.status !== 'ok' && home.status !== 'referenced') {
   out.push(`package: none: ${message(REFUSAL_FILE[home.status])}`);
 } else {
   const folder = home.packageFolder ?? home.linkedPackage;
   if (!folder) {
-    out.push(`package: none: ${message('ingest-no-package.txt')}`);
+    // A referenced whole-dissertation repository is still read in place (the skill's step 0).
+    out.push(`package: none: ${message(home.home === 'referenced' ? 'ingest-referenced-no-package.txt' : 'ingest-no-package.txt')}`);
   } else {
     const pkg = packageFiles(root, folder);
     if (pkg.status === 'ok') {
+      packageListed = true;
       out.push(`package: ${folder} (read in place; /ingest never changes it)`, ...pkg.files.map((f) => `  ${f}`));
     } else {
       const copy = pkg.status === 'not-checked-out' ? 'ingest-package-not-checked-out.txt' : 'ingest-not-an-r-package.txt';
@@ -64,7 +67,8 @@ const generated = generatedFiles(root);
 if (generated && generated.length) {
   out.push(`generated: ${GENERATED}/ (dataimago::ai()'s pages: read them and propose around them; /ingest never writes there)`, ...generated.map((f) => `  ${f}`));
 } else {
-  out.push(`generated: none: ${message('ingest-no-generated-pages.txt')}`);
+  // "Read the package's own files instead" only when the tool listed them.
+  out.push(`generated: none: ${message(packageListed ? 'ingest-no-generated-pages-package.txt' : 'ingest-no-generated-pages.txt')}`);
 }
 for (const { path, generator } of foreignPages(root)) out.push(`not yours to edit: ${path} (generator: ${generator})`);
 

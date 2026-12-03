@@ -150,8 +150,9 @@ if (!border.checked) {
   console.log(`not a git repository, so changes under ${GENERATED}/ and to pages of another generator cannot be seen here`);
 }
 if (border.violations.length) {
-  console.log(`changed where /ingest never writes since the last commit (${GENERATED}/ is dataimago::ai()'s, and a page whose generator: is not /ingest's own is not /ingest's to edit). If you did not make the change yourself, put it back with git restore or git clean:`);
-  for (const v of border.violations) console.log(`  ${v.path} (${v.why})`);
+  console.log(`changed where /ingest never writes since the last commit (${GENERATED}/ is dataimago::ai()'s, and a page whose generator: is not /ingest's own is not /ingest's to edit).`);
+  console.log(`If dataimago::ai() or you made a change, it stands: commit it. If /ingest made it, put back that one path with the command under it (it touches nothing else):`);
+  for (const v of border.violations) console.log(`  ${v.path} (${v.why})\n    put back: ${v.fix}`);
 }
 if (unaccepted.length) {
   console.log(`written by /ingest from your R package or the generator's pages without your yes (no row of ${PROPOSALS} with this page and the status accepted):`);
