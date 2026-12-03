@@ -50,8 +50,12 @@ into `raw/inbox/` together, and `/ingest` runs in full, reusing them (step 0).
   `wiki/generated/`. Each `not yours to edit:` line is a page whose
   `generator:` is another's: never edit it, even with `--bootstrap`. Only a
   page whose `generator:` is exactly `dissertation-app-template/ingest` is
-  yours to re-seed. A `none` line says why there is nothing to read; put it
-  in the report as it is printed.
+  yours to re-seed. A `none` line says why that list is empty (no files under
+  `package:`, no pages under `generated:`); put it in the report as it is
+  printed. One `none` line is the exception: where `node tools/book-home.mjs`
+  prints `home: referenced`, the `package: none` line says only that no R
+  package is linked, and the author's referenced repository is still read in
+  place (the last bullet of this step).
 - `raw/inbox/` has anything besides its `.dataimago-keep` placeholder? Then the author dropped a
   folder — step 1 applies in full. Otherwise step 1 only re-checks.
   `npm run ingest:check` lists each file in the inbox with the place its name

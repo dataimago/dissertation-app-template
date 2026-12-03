@@ -26,7 +26,9 @@
 //    pages), no page whose `generator:` is not /ingest's own was changed, and
 //    every page /ingest wrote from the author's R package or the generator's
 //    pages is one the author accepted (raw/inventory/package-proposals.md).
-//    The first two need git; outside a repository the check says so.
+//    The first two need git; outside a repository the check says so and
+//    passes, and inside one where git does not answer it says the border could
+//    not be checked and fails.
 //
 // Exit 1 on any of them, so the author (and CI, as a reminder) can see it.
 import fs from 'node:fs';
@@ -147,8 +149,11 @@ if (notArrived) {
 // 4. The border in wiki/.
 const border = borderChanges(root);
 const unaccepted = unacceptedPages(root);
-if (!border.checked) {
-  console.log(`not a git repository, so changes under ${GENERATED}/ and to pages of another generator cannot be seen here`);
+const copy = (name) => fs.readFileSync(path.join(root, 'src', 'copy', name), 'utf8').trim();
+if (border.why === 'not-a-repository') console.log(copy('ingest-border-not-a-repository.txt'));
+if (border.why === 'git-failed') {
+  console.log(copy('ingest-border-not-checked.txt'));
+  if (border.message) console.log(`  git: ${border.message}`);
 }
 if (border.violations.length) {
   console.log(`changed where /ingest never writes since the last commit (${GENERATED}/ is dataimago::ai()'s, and a page whose generator: is not /ingest's own is not /ingest's to edit).`);
@@ -159,4 +164,4 @@ if (unaccepted.length) {
   console.log(`written by /ingest from your R package or the generator's pages without your yes (no row of ${PROPOSALS} with this page and the status accepted):`);
   for (const p of unaccepted) console.log('  ' + p);
 }
-if (unsorted.length || missing.length || added.length || gone.length || border.violations.length || unaccepted.length) process.exit(1);
+if (unsorted.length || missing.length || added.length || gone.length || border.why === 'git-failed' || border.violations.length || unaccepted.length) process.exit(1);

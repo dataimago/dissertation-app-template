@@ -17,8 +17,8 @@
 // (`npm run ingest:check`) refuses a result that crossed the border. Node
 // alone, no dependency; git only for the border check.
 import { spawnSync } from 'node:child_process';
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 /** The generator's part of the wiki: one folder per package ai() documents. */
 export const GENERATED = 'wiki/generated';
@@ -159,6 +159,14 @@ export function unacceptedPages(root) {
   });
 }
 
+/** Is there a `.git` (a folder, or the file a linked work tree has) here or in a folder above? */
+function hasGitFolder(root) {
+  for (let dir = resolve(root); ; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.git'))) return true;
+    if (dirname(dir) === dir) return false;
+  }
+}
+
 /** A path as one shell word, for a command the author may copy. */
 const quoted = (path) => `'${path.replace(/'/g, `'\\''`)}'`;
 
@@ -167,15 +175,24 @@ const quoted = (path) => `'${path.replace(/'/g, `'\\''`)}'`;
  * /ingest may not change: [{ path, why, fix }]. `fix` puts back that one path
  * and nothing else: restored from the last commit if it is there, otherwise
  * removed from the index and the folder (staged) or from the folder
- * (untracked). `checked` is false outside a git repository, where there is
- * nothing to compare with.
+ * (untracked). `checked` is false when there is nothing to compare with, and
+ * `why` says which of two it is: `not-a-repository` (no git work tree here: no
+ * `.git` in this folder or above it, or git says it is not a work tree) or
+ * `git-failed` (a work tree, but git did not answer: a damaged index, git
+ * missing or failing), with git's own message in `message`. Only the first is
+ * a reason to pass; tools/ingest-check.mjs turns the second red.
  */
 export function borderChanges(root) {
   const git = (...args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const failed = (r) => ({ checked: false, why: 'git-failed', message: (r.error?.message ?? r.stderr ?? '').trim().split('\n')[0], violations: [] });
   const inside = git('rev-parse', '--is-inside-work-tree');
-  if (inside.status !== 0 || inside.stdout.trim() !== 'true') return { checked: false, violations: [] };
+  if (inside.error) return hasGitFolder(root) ? failed(inside) : { checked: false, why: 'not-a-repository', violations: [] };
+  if (inside.status !== 0) {
+    return /not a git repository/i.test(inside.stderr) ? { checked: false, why: 'not-a-repository', violations: [] } : failed(inside);
+  }
+  if (inside.stdout.trim() !== 'true') return { checked: false, why: 'not-a-repository', violations: [] };
   const status = git('status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames', '--', 'wiki');
-  if (status.status !== 0) return { checked: false, violations: [] };
+  if (status.status !== 0 || status.error) return failed(status);
   const changed = status.stdout.split('\0').filter(Boolean).map((entry) => entry.slice(3));
   const fix = (path) => {
     if (git('cat-file', '-e', `HEAD:${path}`).status === 0) return `git restore --source=HEAD --staged --worktree -- ${quoted(path)}`;

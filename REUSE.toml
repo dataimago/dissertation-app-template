@@ -99,6 +99,8 @@ path = [
   "src/app/layout.tsx",
   "src/app/page.tsx",
   "src/copy/book-home-not-run.txt",
+  "src/copy/ingest-border-not-a-repository.txt",
+  "src/copy/ingest-border-not-checked.txt",
   "src/copy/ingest-no-generated-pages-package.txt",
   "src/copy/ingest-no-generated-pages.txt",
   "src/copy/ingest-no-package.txt",

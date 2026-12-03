@@ -34,7 +34,8 @@ const VERSION_ONE = {
 /** A throwaway repository: the template's check and guides, plus `files`. */
 function repo(files = {}) {
   const root = mkdtempSync(join(tmpdir(), 'ingest-check-'));
-  for (const f of ['tools/ingest-check.mjs', 'tools/ingest-classes.mjs', 'tools/ingest-border.mjs', 'raw/.ingestignore', 'raw/README.md', 'raw/INBOX.md', 'raw/PRIVATE.md', 'raw/MANIFEST.md', 'raw/inbox/.dataimago-keep', 'raw/drafts/.gitkeep']) {
+  const copies = readdirSync(join(REPO, 'src', 'copy')).map((n) => `src/copy/${n}`);
+  for (const f of ['tools/ingest-check.mjs', 'tools/ingest-classes.mjs', 'tools/ingest-border.mjs', 'raw/.ingestignore', 'raw/README.md', 'raw/INBOX.md', 'raw/PRIVATE.md', 'raw/MANIFEST.md', 'raw/inbox/.dataimago-keep', 'raw/drafts/.gitkeep', ...copies]) {
     mkdirSync(dirname(join(root, f)), { recursive: true });
     cpSync(join(REPO, f), join(root, f));
   }

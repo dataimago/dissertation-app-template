@@ -600,3 +600,42 @@ test('the manuals agree: KNOWLEDGE.md and AGENTS.md place the generator\'s folde
   }
   assert.ok(JSON.parse(read('package.json')).scripts.test.includes('tools/ingest-sources.test.mjs'));
 });
+
+// ── wi-20261129-ingest-manuals-and-import-stop ──────────────────────────────
+
+test('step 0: a none line explains an empty list, and the referenced repository is the one exception', () => {
+  const skill = read('.claude/skills/ingest/SKILL.md');
+  const step0 = skill.slice(skill.indexOf('## 0. Orient'), skill.indexOf('## 1. Classify')).replace(/\s+/g, ' ');
+  assert.doesNotMatch(step0, /A `none` line says why there is nothing to read/);
+  assert.ok(step0.includes('A `none` line says why that list is empty'), 'step 0 does not say what a none line explains');
+  assert.ok(step0.includes('One `none` line is the exception'), 'step 0 does not name the exception');
+  assert.ok(step0.includes('`home: referenced`'), 'step 0 does not name the referenced layout by the book-home line');
+  assert.ok(step0.includes('still read in place'), 'step 0 does not say the referenced repository is still read');
+  // and the line printed for it says the same
+  assert.match(copy('ingest-referenced-no-package.txt'), /still reads in place/);
+});
+
+test('inside a work tree, a git failure turns the check red and says the border could not be checked', () => {
+  withRoot(committed(SPECS.linked, BEFORE), (root) => {
+    writeFileSync(join(root, '.git', 'index'), 'not an index\n');
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.ok(out.includes(copy('ingest-border-not-checked.txt')), out);
+    assert.doesNotMatch(out, /not a git repository/);
+  });
+  // git missing altogether in a repository: not green either
+  withRoot(committed(SPECS.linked, BEFORE), (root) => {
+    const r = spawnSync(process.execPath, ['tools/ingest-check.mjs'], { cwd: root, encoding: 'utf8', env: { ...process.env, PATH: '' } });
+    assert.equal(r.status, 1, r.stdout);
+    assert.ok(r.stdout.includes(copy('ingest-border-not-checked.txt')), r.stdout);
+  });
+  // outside a repository it stays green, with git or without
+  withRoot(repo(SPECS.linked, BEFORE), (root) => {
+    for (const env of [process.env, { ...process.env, PATH: '' }]) {
+      const r = spawnSync(process.execPath, ['tools/ingest-check.mjs'], { cwd: root, encoding: 'utf8', env });
+      assert.equal(r.status, 0, r.stdout);
+      assert.ok(r.stdout.includes(copy('ingest-border-not-a-repository.txt')), r.stdout);
+      assert.doesNotMatch(r.stdout, /could not be checked/);
+    }
+  });
+});
