@@ -704,3 +704,24 @@ test("the skill's older steps leave no choice open: glossary, overview sources, 
     assert.ok(skill.includes(needle) && skill.slice(skill.indexOf('A real R package')).includes(needle), `step 1 does not say where an R package is noted: ${needle}`);
   }
 });
+
+// ── wi-20261207-ingest-skill-wording-leftovers ──────────────────────────────
+
+test('the report section is there on every run, and a none line writes no proposals file', () => {
+  // the tool prints both lines on every run, listed or none
+  for (const specText of [SPECS.none, SPECS.linked]) {
+    withRoot(repo(specText), (root) => {
+      const heads = lines(sources(root).out).map((l) => l.split(':')[0]);
+      assert.deepEqual(heads, ['package', 'generated']);
+    });
+  }
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  const step6 = skill.slice(skill.indexOf('## 6.'), skill.indexOf('## 7.'));
+  assert.doesNotMatch(step6, /If `node tools\/ingest-sources\.mjs` printed a `package:` or `generated:` line/);
+  for (const needle of [
+    'In a repository, `node tools/ingest-sources.mjs` prints a `package:` and a `generated:` line on every run, so the report always has **What I read from your package**',
+    'or its `none` line as printed',
+    `When it listed no file under either, you write no \`${PROPOSALS}\``,
+    'the proposals of an earlier run, if that file is already there',
+  ]) assert.ok(step6.includes(needle), `step 6 does not say: ${needle}`);
+});
