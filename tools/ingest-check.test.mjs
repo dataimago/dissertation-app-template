@@ -1033,6 +1033,10 @@ test('the visibility sentence is put in the report when private material is set 
   assert.ok(skill.includes('If private material is set aside, check the repository\'s visibility'), 'the check still goes by this run\'s moves');
   assert.ok(skill.includes('If private material is set aside, also put one sentence at the top of the report, by what the visibility check found'), 'the sentence at the top of the report has no condition');
   assert.ok(skill.includes('When none is, the check is not run and the report has no such sentence.'), 'the skill does not say what happens with nothing set aside');
+  const agents = flatDoc('AGENTS.md');
+  assert.ok(agents.includes('If private material is set aside, check the repository\'s visibility before pushing'), 'AGENTS.md still keys the check off this run\'s moves');
+  assert.ok(agents.includes('When none is, the check is not run and the report has no such sentence.'), 'AGENTS.md does not say what happens with nothing set aside');
+  assert.ok(!agents.includes('If `/ingest` set anything aside there'), 'AGENTS.md still has the old condition');
 });
 
 test('a glossary with no term to cite is not written, as an overview with nothing to cite is not', () => {
