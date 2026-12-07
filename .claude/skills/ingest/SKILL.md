@@ -136,9 +136,13 @@ the file itself, never edit it. If a category's folder is missing (an older
 repository has no `raw/drafts/`), create it. `raw/inbox/` is gitignored, so what the
 author dropped is untracked until you move it: only files placed in a
 category become trackable, on the author's next commit, and `raw/private/`
-never does. Do not commit or push during this step. If anything went to
-`raw/private/`, check the repository's visibility (`gh repo view --json
-visibility`); the report's first sentence depends on what it says (below).
+never does. Do not commit or push during this step.
+
+Private material is set aside when `raw/MANIFEST.md` has a `no: private` row,
+from this run or an earlier one. A file you move to `raw/private/` gets that
+row. If private material is set aside, check the repository's visibility
+(`gh repo view --json visibility`); the report's first sentence depends on what
+it says (below).
 
 A file's name is the first signal, not the last. A `.md` or `.docx` that is
 someone else's text goes by what it is (`research`, `advisor`, `background`),
@@ -299,9 +303,9 @@ spec:
 
 One line per file, the path from the repository root; a path already listed
 is not added twice.
-If anything went to `raw/private/`, also put one sentence at the top of the
-report, by what the visibility check found. When nothing went there,
-the check is not run and the report has no such sentence. The sentences:
+If private material is set aside, also put one sentence at the top of the
+report, by what the visibility check found. When none is, the check is not run
+and the report has no such sentence. The sentences:
 
 - `PUBLIC`: **this repository is public: make it private before you push**
   (Settings → General → Danger Zone → Change visibility).

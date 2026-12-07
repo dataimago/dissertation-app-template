@@ -1025,11 +1025,14 @@ test('a file waiting for the author\'s answer is not a gap, in the skill and in 
   assert.ok(step6.includes('A gap is an entry of `gaps[]` in the inventory'), 'step 6 does not say what a gap is');
 });
 
-test('the visibility sentence is put in the report only when something went to raw/private/', () => {
+test('the visibility sentence is put in the report when private material is set aside, on this run or an earlier one', () => {
+  const RULE = 'Private material is set aside when `raw/MANIFEST.md` has a `no: private` row, from this run or an earlier one.';
+  for (const doc of ['.claude/skills/ingest/SKILL.md', 'AGENTS.md']) assert.ok(flatDoc(doc).includes(RULE), `${doc} does not say when private material counts as set aside`);
   const skill = flatDoc('.claude/skills/ingest/SKILL.md');
   assert.doesNotMatch(skill, /Then put one sentence at the top of the report/);
-  assert.ok(skill.includes('If anything went to `raw/private/`, also put one sentence at the top of the report, by what the visibility check found'), 'the sentence at the top of the report has no condition');
-  assert.ok(skill.includes('When nothing went there, the check is not run and the report has no such sentence.'), 'the skill does not say what happens with nothing set aside');
+  assert.ok(skill.includes('If private material is set aside, check the repository\'s visibility'), 'the check still goes by this run\'s moves');
+  assert.ok(skill.includes('If private material is set aside, also put one sentence at the top of the report, by what the visibility check found'), 'the sentence at the top of the report has no condition');
+  assert.ok(skill.includes('When none is, the check is not run and the report has no such sentence.'), 'the skill does not say what happens with nothing set aside');
 });
 
 test('a glossary with no term to cite is not written, as an overview with nothing to cite is not', () => {
