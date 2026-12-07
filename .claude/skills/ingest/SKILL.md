@@ -136,9 +136,13 @@ the file itself, never edit it. If a category's folder is missing (an older
 repository has no `raw/drafts/`), create it. `raw/inbox/` is gitignored, so what the
 author dropped is untracked until you move it: only files placed in a
 category become trackable, on the author's next commit, and `raw/private/`
-never does. Do not commit or push during this step. If anything went to
-`raw/private/`, check the repository's visibility (`gh repo view --json
-visibility`); the report's first sentence depends on what it says (below).
+never does. Do not commit or push during this step.
+
+Private material is set aside when `raw/MANIFEST.md` has a `no: private` row,
+from this run or an earlier one. A file you move to `raw/private/` gets that
+row. If private material is set aside, check the repository's visibility
+(`gh repo view --json visibility`); the report's first sentence depends on what
+it says (below).
 
 A file's name is the first signal, not the last. A `.md` or `.docx` that is
 someone else's text goes by what it is (`research`, `advisor`, `background`),
@@ -257,6 +261,8 @@ other `.log` or `.out` with no source beside it: a Stata or SAS log with a
 script of the same stem is `code`; any other is `unknown`, and your question
 tells the author that if it is only build output they may delete it, which
 clears the check. You delete nothing.
+The row of a byproduct that stays in the inbox says "Now at"
+`raw/inbox/<its path>` and "Kept in git?" `no: byproduct`.
 A file left in the inbox for
 the author's answer gets a row too: class `unknown`, its location
 `raw/inbox/<its path>`, kept in git `no: waiting for your answer`, and the
@@ -297,8 +303,9 @@ spec:
 
 One line per file, the path from the repository root; a path already listed
 is not added twice.
-Then put one sentence at the top of the report, by what the visibility check
-found:
+If private material is set aside, also put one sentence at the top of the
+report, by what the visibility check found. When none is, the check is not run
+and the report has no such sentence. The sentences:
 
 - `PUBLIC`: **this repository is public: make it private before you push**
   (Settings → General → Danger Zone → Change visibility).
@@ -409,11 +416,15 @@ answers, such as the working title and the research question, its `sources:`
 names `dataimago-spec.yaml`; never an empty list: with nothing to cite, write
 no overview and open a gap), `wiki/glossary.md` (the field's terms: the terms
 the sources pages define, each with the page that defines it in `sources:`;
-the spec holds no list of terms), and the research-domain pages `theories/`, `methods/`,
+the spec holds no list of terms; when no sources page defines a term, write no
+glossary and open a gap), and the research-domain pages `theories/`, `methods/`,
 `findings/`, `arguments/` — one page per distinct idea the sources support,
 each with `sources:`. Then `wiki/index.md` (catalog, with a `Status:` line
 naming this ingest) and an entry in `wiki/log.md` for this run (the log is
 newest first: each entry is added at the top, and no entry is ever changed or removed).
+`wiki/index.md` and `wiki/log.md` are the wiki's own catalog and history and
+rest on no source: their `type:` is `index` and `log`, and neither has a
+`sources:` line.
 
 ## 5. Propose refinements to the spec (imported dissertation only)
 
@@ -460,19 +471,28 @@ the counts, then the gaps, each with why it matters and how to supply it. If
 private material was set aside, say so first. For an imported dissertation,
 add **Proposed refinements to your answers**: for each proposal, your words
 and the proposed text side by side, the evidence, and how to accept, edit or
-decline it; nothing in it has been applied yet. If `node tools/ingest-sources.mjs`
-printed a `package:` or `generated:` line, add **What I read from your
-package**: each file it listed (or its `none` line as printed), then each
-proposal from `raw/inventory/package-proposals.md` with its status, the pages
-written because the author accepted them, and the accepted bibliography
-entries still to be copied in by "Add my references to the thesis". If any `.bib` is in
+decline it; nothing in it has been applied yet. In a repository,
+`node tools/ingest-sources.mjs` prints a `package:` and a `generated:` line on
+every run, so the report always has **What I read from your package**: under each of the two, each file it
+listed, or its `none` line as printed; then each proposal from
+`raw/inventory/package-proposals.md` with its status, the pages written because
+the author accepted them, and the accepted bibliography entries still to be
+copied in by "Add my references to the thesis". When it listed no file under
+either, you write no `raw/inventory/package-proposals.md`, and one from an
+earlier run is left as it is: the section holds the `none` lines, and the
+proposals of an earlier run, if that file is already there. If any `.bib` is in
 `raw/research/`, add **Your references**: each file with its entry count, that
 the thesis cites from `references.bib` in the book folder (`node tools/book-home.mjs`
 names it) and not from `raw/`,
 and that asking "add my references to the thesis" copies the entries there
 (`AGENTS.md`, "When the user asks for help"); `/ingest` itself writes nothing in
 the book. If any draft is in `raw/drafts/`, say that it is kept there unchanged
-and that a chapter can be started from it on request. For each gap, file a work item
+and that a chapter can be started from it on request.
+
+A gap is an entry of `gaps[]` in the inventory (step 2): wherever this skill
+says to open one, or calls something a gap, it goes there. A file waiting in
+`raw/inbox/` for the author's answer is not a gap and gets no work item. For
+each gap, file a work item
 in `.dataimago/work/wi-<YYYYMMDD>-<slug>.yaml` (the date without dashes, the
 slug a few words of the gap in kebab case), so the punch list lives where work
 lives. This repository holds no work-item schema: write exactly these fields,

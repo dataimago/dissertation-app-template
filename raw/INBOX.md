@@ -24,13 +24,13 @@ the repository's name on GitHub); if it does not say "Private", make it private 
 General → Danger Zone → Change visibility). `/ingest` will tell you if it
 found such material, but git history is not undone by a later move.
 
-Nothing in `raw/inbox/` is read by anything until you run `/ingest`. When
-`/ingest` finishes, it should be empty again (apart from `.dataimago-keep`).
-If `/ingest` could not tell what a file is, it leaves the file here and asks
-you about it in its report. `npm run ingest:check` lists every file still in
-the inbox and stays red until each has a place, so nothing waits here
-unnoticed. Two things may stay: build leftovers (`.aux`, `.DS_Store` …) and a
-file too large for git, which `raw/MANIFEST.md` records as such. A `.log` or
+Nothing in `raw/inbox/` is read by anything until you run `/ingest`, which
+moves each file it can place out of it. Besides `.dataimago-keep`, two things
+may stay when it finishes: build leftovers (`.aux`, `.DS_Store` …) and a file
+too large for git, which `raw/MANIFEST.md` records as such. Anything else still
+there is waiting for your answer: `/ingest` asks you about it in its report,
+and `npm run ingest:check` lists it and stays red until it has a place, so
+nothing waits here unnoticed. A `.log` or
 `.out` is a build leftover only when a `.tex`, `.Rnw` or `.qmd` of the same
 name is beside it in its folder, or was moved out of that folder by `/ingest`
 while the `.log` or `.out` was beside it: `/ingest` records that leftover in

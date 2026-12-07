@@ -990,3 +990,79 @@ test('the skill, AGENTS.md and KNOWLEDGE.md state the rule for a leftover log th
   assert.ok(inbox.includes('on the run that moved its source'), 'INBOX.md does not say only that run leaves a log behind');
   assert.ok(inbox.includes('If one you dropped in later is only build output, you may delete it yourself, which clears the check; `/ingest` deletes nothing.'), 'INBOX.md does not say the author may delete a late build log');
 });
+
+// ── wi-20261207-ingest-skill-wording-leftovers ──────────────────────────────
+// Places where the manual made a session running /ingest guess. Each test holds
+// the one reading, in the same words wherever two manuals speak of it.
+
+const flatDoc = (rel) => read(rel).replace(/\s+/g, ' ');
+/** The skill from one heading or sentence up to another, lines joined. */
+function skillPart(from, to) {
+  const skill = flatDoc('.claude/skills/ingest/SKILL.md');
+  const at = skill.indexOf(from);
+  const end = skill.indexOf(to, at + from.length);
+  assert.ok(at >= 0 && end > at, `the skill has no part from "${from}" to "${to}"`);
+  return skill.slice(at, end);
+}
+
+test('a byproduct that stays in the inbox has a stated "Now at" cell, one the check accepts', () => {
+  const manifestStep = skillPart('Then write **`raw/MANIFEST.md`**', '## 2. Inventory');
+  assert.ok(manifestStep.includes('The row of a byproduct that stays in the inbox says "Now at" `raw/inbox/<its path>` and "Kept in git?" `no: byproduct`.'), 'the skill does not say what "Now at" holds for a byproduct left in the inbox');
+});
+
+test('INBOX.md says one thing about what may be left in the inbox', () => {
+  const inbox = flatDoc('raw/INBOX.md');
+  assert.doesNotMatch(inbox, /should be empty again/);
+  assert.doesNotMatch(inbox, /lists every file still in the inbox/);
+  assert.ok(inbox.includes('Besides `.dataimago-keep`, two things may stay when it finishes: build leftovers (`.aux`, `.DS_Store` …) and a file too large for git, which `raw/MANIFEST.md` records as such.'), 'INBOX.md does not name what may stay');
+  assert.ok(inbox.includes('Anything else still there is waiting for your answer'), 'INBOX.md does not say what any other file left there is');
+});
+
+test('a file waiting for the author\'s answer is not a gap, in the skill and in KNOWLEDGE.md', () => {
+  const RULE = 'A file waiting in `raw/inbox/` for the author\'s answer is not a gap and gets no work item.';
+  for (const doc of ['.claude/skills/ingest/SKILL.md', 'KNOWLEDGE.md']) assert.ok(flatDoc(doc).includes(RULE), `${doc} does not state the rule`);
+  const step6 = skillPart('## 6. The report', '## 7. Hand-off');
+  assert.ok(step6.includes('A gap is an entry of `gaps[]` in the inventory'), 'step 6 does not say what a gap is');
+});
+
+test('the visibility sentence is put in the report when private material is set aside, on this run or an earlier one', () => {
+  const RULE = 'Private material is set aside when `raw/MANIFEST.md` has a `no: private` row, from this run or an earlier one.';
+  for (const doc of ['.claude/skills/ingest/SKILL.md', 'AGENTS.md']) assert.ok(flatDoc(doc).includes(RULE), `${doc} does not say when private material counts as set aside`);
+  const skill = flatDoc('.claude/skills/ingest/SKILL.md');
+  assert.doesNotMatch(skill, /Then put one sentence at the top of the report/);
+  assert.ok(skill.includes('If private material is set aside, check the repository\'s visibility'), 'the check still goes by this run\'s moves');
+  assert.ok(skill.includes('If private material is set aside, also put one sentence at the top of the report, by what the visibility check found'), 'the sentence at the top of the report has no condition');
+  assert.ok(skill.includes('When none is, the check is not run and the report has no such sentence.'), 'the skill does not say what happens with nothing set aside');
+  const agents = flatDoc('AGENTS.md');
+  assert.ok(agents.includes('If private material is set aside, check the repository\'s visibility before pushing'), 'AGENTS.md still keys the check off this run\'s moves');
+  assert.ok(agents.includes('When none is, the check is not run and the report has no such sentence.'), 'AGENTS.md does not say what happens with nothing set aside');
+  assert.ok(!agents.includes('If `/ingest` set anything aside there'), 'AGENTS.md still has the old condition');
+});
+
+test('a glossary with no term to cite is not written, as an overview with nothing to cite is not', () => {
+  const step4 = skillPart('## 4. Synthesis', '## 5.');
+  assert.ok(step4.includes('when no sources page defines a term, write no glossary and open a gap'), 'step 4 does not say what to do with no term');
+});
+
+test('the page contract has a type for index.md and log.md and asks them for no sources, as the skill does', () => {
+  const RULE = '`wiki/index.md` and `wiki/log.md` are the wiki\'s own catalog and history and rest on no source: their `type:` is `index` and `log`, and neither has a `sources:` line.';
+  for (const doc of ['.claude/skills/ingest/SKILL.md', 'KNOWLEDGE.md']) assert.ok(flatDoc(doc).includes(RULE), `${doc} does not state the rule`);
+  const knowledge = flatDoc('KNOWLEDGE.md');
+  const types = knowledge.match(/type: (source \|.*?) created:/)[1].split('|').map((t) => t.trim());
+  for (const t of ['index', 'log']) assert.ok(types.includes(t), `the type list has no ${t}`);
+  // nothing else in the manual still counts those two pages as lacking something
+  assert.ok(knowledge.includes('on any other page, a missing `sources:` makes it a guess'), 'the contract still calls every page without sources a guess');
+  assert.ok(knowledge.includes('pages other than `index.md` and `log.md` with no `sources:`'), 'Lint still counts index.md and log.md');
+  const sample = knowledge.slice(knowledge.indexOf('sources: [raw/research/rubin-1976.pdf]'), knowledge.indexOf('tags: [..]'));
+  assert.ok(sample.includes('never an empty list (index.md and log.md have no sources: line)'), 'the frontmatter sample asks every page for sources');
+});
+
+test('both manuals say the proposals record is not written when the tool lists no file', () => {
+  const clause = 'not written when `node tools/ingest-sources.mjs` lists no file under `package:` or `generated:`, and one from an earlier run is then left as it is';
+  for (const manual of ['AGENTS.md', 'KNOWLEDGE.md']) assert.ok(writesList(manual).includes(clause), `${manual} does not give the skill's condition for the record`);
+  assert.ok(skillPart('## 6. The report', '## 7. Hand-off').includes('one from an earlier run is left as it is'), 'the skill does not say an earlier record is left');
+  // the workflow bullet goes by what the tool lists, not by a package or a folder existing
+  const bullet = flatDoc('KNOWLEDGE.md').split('- **Ingest (`/ingest`)**')[1].split('- **Import manuscript')[0];
+  assert.doesNotMatch(bullet, /If you have an R package/);
+  assert.ok(bullet.includes('When `node tools/ingest-sources.mjs` lists a file under `package:` or `generated:`'), 'the workflow does not give the condition');
+});
