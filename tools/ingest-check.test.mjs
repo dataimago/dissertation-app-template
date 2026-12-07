@@ -593,8 +593,11 @@ test('once /ingest has moved the source out of the inbox, the .log it left besid
   try {
     mkdirSync(join(root, 'raw', 'drafts'), { recursive: true });
     renameSync(join(root, 'raw', 'inbox', 'thesis.tex'), join(root, 'raw', 'drafts', 'thesis.tex'));
-    // the manifest's Item cell says where the source was in the inbox: that pairs the log with it
+    // the manifest's Item cell says where the source was in the inbox: that pairs the log with it,
+    // once the log has the row of its own the moving ingest writes
     listInManifest(root, [['raw/inbox/thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
+    assert.equal(check(root).status, 1, 'the source\'s row alone excuses no log');
+    writeFileSync(join(root, 'raw', 'MANIFEST.md'), readFileSync(join(root, 'raw', 'MANIFEST.md'), 'utf8') + '| raw/inbox/thesis.log | byproduct | raw/inbox/thesis.log | no: byproduct | build output |\n');
     const { status, out } = check(root);
     assert.equal(status, 0, out);
   } finally { rmSync(root, { recursive: true, force: true }); }
@@ -616,6 +619,8 @@ test('review round 1: a source of the same name elsewhere in raw/ does not make 
     mkdirSync(join(moved, 'raw', 'drafts'), { recursive: true });
     renameSync(join(moved, 'raw', 'inbox', 'sub', 'thesis.tex'), join(moved, 'raw', 'drafts', 'thesis.tex'));
     listInManifest(moved, [['raw/inbox/thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
+    const own = '| raw/inbox/sub/thesis.log | byproduct | raw/inbox/sub/thesis.log | no: byproduct | build output |\n';
+    writeFileSync(join(moved, 'raw', 'MANIFEST.md'), readFileSync(join(moved, 'raw', 'MANIFEST.md'), 'utf8') + own);
     assert.equal(check(moved).status, 1, 'a row for raw/inbox/thesis.tex does not pair raw/inbox/sub/thesis.log');
     listInManifest(moved, [['raw/inbox/sub/thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
     assert.equal(check(moved).status, 0, check(moved).out);

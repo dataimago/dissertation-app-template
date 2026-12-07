@@ -14,10 +14,11 @@
 //    something waits. Three things may stay: the placeholder (.dataimago-keep,
 //    .gitkeep), build byproducts (the fixed rule in tools/ingest-classes.mjs:
 //    a .log or .out only beside a .tex, .Rnw or .qmd of the same stem, or
-//    after /ingest moved that source out of the same inbox folder, as the
-//    source's manifest Item cell says), and a file whose
-//    MANIFEST.md row says it is at raw/inbox/… and `no: too large`. A row
-//    saying `no: byproduct` excuses nothing the rule does not.
+//    left there when /ingest moved that source out of the same inbox folder:
+//    the source's manifest Item cell says it was there, and the leftover has
+//    a row of its own, `no: byproduct`, that the moving ingest wrote), and a
+//    file whose MANIFEST.md row says it is at raw/inbox/… and `no: too large`.
+//    A row saying `no: byproduct` excuses nothing the rule does not.
 // 3. If the files of version 1.0 are recorded (raw/inventory/version-1.0-files.txt,
 //    written by /ingest), raw/manuscript/ holds exactly those files. The lock
 //    itself (LOCKED.md at the top of the folder), .gitkeep and build byproducts
@@ -71,12 +72,19 @@ const cells = new Set(manifestRows.flatMap(cellsOf));
 const folderCells = [...cells].filter(c => /^raw\/[^/]+\/.+\/$/.test(c));
 const listed = (rel) => cells.has('raw/' + rel) || folderCells.some(folder => ('raw/' + rel).startsWith(folder));
 // A .log or .out is build output when its source (a .tex, .Rnw or .qmd of
-// the same stem) is beside it. In the inbox it may also be one whose source
-// /ingest moved out: the manifest's Item cell for that source is its old path
-// there, raw/inbox/<folder>/<stem>.<ext>, and only that exact path pairs them.
+// the same stem) is beside it. In the inbox it may also be one left there when
+// /ingest moved its source out: the manifest's Item cell for that source is its
+// old path there, raw/inbox/<folder>/<stem>.<ext>, and only that exact path
+// pairs them. The source's row stays on every run, so it alone would excuse a
+// log of the same stem the author drops in weeks later: the leftover also needs
+// a row of its own (a cell exactly its path, and `no: byproduct`), which only
+// the ingest that moved the source writes.
 const besideInRaw = sourceBeside(allFiles);
 const movedFromInbox = sourceBeside([...cells].filter((c) => c.startsWith('raw/inbox/')).map((c) => c.slice('raw/'.length)));
-const hasSource = (rel) => besideInRaw(rel) || (inInbox(rel) && movedFromInbox(rel));
+// A row with a cell exactly this file's path and a "Kept in git?" cell exactly `kept`.
+const rowSays = (rel, kept) => manifestRows.some(row => hasCell(row, 'raw/' + rel) && hasCell(row, kept));
+const leftBehind = (rel) => movedFromInbox(rel) && rowSays(rel, 'no: byproduct');
+const hasSource = (rel) => besideInRaw(rel) || (inInbox(rel) && leftBehind(rel));
 const byproduct = (rel) => placeFor(rel, {}, hasSource)?.class === 'byproduct';
 const placeholder = (rel) => ['.dataimago-keep', '.gitkeep'].includes(path.basename(rel));
 // The ignore list decides for every folder but the inbox. In the inbox only
@@ -97,7 +105,7 @@ if (fs.existsSync(wikiDir)) {
 }
 // Only a file too large for git may stay with a row: a byproduct stays by the
 // rule above, and a row calling some other file a byproduct excuses nothing.
-const leftOnPurpose = (rel) => manifestRows.some(row => hasCell(row, 'raw/' + rel) && /\|\s*no: too large\s*\|/.test(row));
+const leftOnPurpose = (rel) => rowSays(rel, 'no: too large');
 
 const unsorted = rawFiles.filter(rel => inInbox(rel) && !leftOnPurpose(rel));
 const missing = rawFiles.filter(rel => !inInbox(rel) && !cited.has(rel) && !listed(rel));
