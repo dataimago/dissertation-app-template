@@ -979,5 +979,5 @@ test('the skill, AGENTS.md and KNOWLEDGE.md state the rule for a leftover log th
   assert.match(row, /a manifest row of its own/);
   // INBOX.md tells the author the same in its own words
   const inbox = read('raw/INBOX.md').replace(/\s+/g, ' ');
-  assert.ok(inbox.includes('on the run that moved it'), 'INBOX.md does not say only that run leaves a log behind');
+  assert.ok(inbox.includes('on the run that moved its source'), 'INBOX.md does not say only that run leaves a log behind');
 });

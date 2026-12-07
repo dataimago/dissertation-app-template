@@ -103,8 +103,9 @@ if (fs.existsSync(wikiDir)) {
     for (const v of sourcesOf(fs.readFileSync(f, 'utf8'))) if (v.startsWith('raw/')) cited.add(v.slice(4));
   }
 }
-// Only a file too large for git may stay with a row: a byproduct stays by the
-// rule above, and a row calling some other file a byproduct excuses nothing.
+// Only a file too large for git may stay by its row alone: a byproduct stays by
+// the rule above (for a leftover whose source was moved out, its own row is part
+// of that rule), and a row calling some other file a byproduct excuses nothing.
 const leftOnPurpose = (rel) => rowSays(rel, 'no: too large');
 
 const unsorted = rawFiles.filter(rel => inInbox(rel) && !leftOnPurpose(rel));

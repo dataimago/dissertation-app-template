@@ -65,6 +65,12 @@ thesis/       your chapters as .qmd (no R package, or an existing one; a referen
 - **Lint** — orphan pages, broken `[[links]]`, pages with no `sources:`, `raw/`
   files no page cites, files still unsorted in `raw/inbox/`, and files added to
   `raw/manuscript/` after version 1.0 was recorded (`npm run ingest:check`).
+  A `.log` or `.out` that stays in `raw/inbox/` after `/ingest` moved its source
+  out of the same folder is excused only by a manifest row of its own, which the
+  ingest that moved the source writes: its path in the inbox, alone in its cell,
+  and `no: byproduct`. A later run never writes one, so a `.log` or `.out` that
+  arrives after its source was moved out is unsorted, whatever the source's row
+  says.
 
 ## Page contract
 
