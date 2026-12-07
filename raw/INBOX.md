@@ -32,9 +32,13 @@ the inbox and stays red until each has a place, so nothing waits here
 unnoticed. Two things may stay: build leftovers (`.aux`, `.DS_Store` …) and a
 file too large for git, which `raw/MANIFEST.md` records as such. A `.log` or
 `.out` is a build leftover only when a `.tex`, `.Rnw` or `.qmd` of the same
-name is beside it in its folder, or was moved out of that folder by `/ingest`.
-Any other `.log` or `.out` (a Stata or SAS log) is your material: it stays
-listed until `/ingest` gives it a place or you answer its question.
+name is beside it in its folder, or was moved out of that folder by `/ingest`
+while the `.log` or `.out` was beside it: `/ingest` records that leftover in
+`raw/MANIFEST.md` on the run that moved its source. Any other `.log` or `.out`
+(a Stata or SAS log, or one you drop in after its source was moved out) is your
+material: it stays listed until `/ingest` gives it a place or you answer its
+question. If one you dropped in later is only build output, you may delete it
+yourself, which clears the check; `/ingest` deletes nothing.
 
 **No repository yet?** The same instructions work as a stand-alone prompt in
 any capable AI session over the folder on your own machine:

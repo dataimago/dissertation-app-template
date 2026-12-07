@@ -110,7 +110,7 @@ then a light look at text files and **only the header row** of tabular ones:
 | `thesis-formatting` | institutional formatting guidelines, sample front matter; a class or style file (`.cls`, `.sty`) that is not part of a finished dissertation being brought in | `raw/thesis-formatting/` |
 | `data` | `.csv`, `.tsv`, `.xlsx`, `.rds`, `.rda`, `.parquet`, `.sav`, `.dta`, `.sas7bdat`, `.json` data dumps | `raw/data/` — listed and characterised (rows unknown, columns from the header), never opened further |
 | `private` | any file whose **name or header row** suggests personal identifiers — name, address, email, phone, SSN, student id, DOB, IP — and anything the author flags | `raw/private/` (gitignored) |
-| `byproduct` | `.aux`, `.bbl`, `.blg`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store`; `.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd (in `raw/inbox/`, also once you have moved that file out of the same inbox folder, as its manifest row's Item cell records): a Stata or SAS log, or a program's `.out`, with no such file is not a byproduct: it is the author's output, filed `code` to `raw/code/`, beside it, when a script of the same stem (ending .do, .sas, .sps, .R, .py or .jl: the `code` row) came with it; with no such script, it is `unknown` and you ask the author where it belongs | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there) |
+| `byproduct` | `.aux`, `.bbl`, `.blg`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store`; `.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd (in `raw/inbox/`, also once you have moved that file out of the same inbox folder, but only with a manifest row of its own, written on that run: `raw/MANIFEST.md` below): a Stata or SAS log, or a program's `.out`, with no such file (or with one that left the inbox on an earlier run, before this `.log` or `.out` arrived) is not a byproduct: it is the author's output, filed `code` to `raw/code/`, beside it, when a script of the same stem (ending .do, .sas, .sps, .R, .py or .jl: the `code` row) came with it; with no such script, it is `unknown` and you ask the author where it belongs | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there) |
 | `unknown` | anything else | ask the author in the report; leave in `raw/inbox/`, where `npm run ingest:check` keeps it listed until it has a place (step 6) |
 
 A real R package (a folder holding a `DESCRIPTION`) is not copied into
@@ -246,7 +246,18 @@ Then write **`raw/MANIFEST.md`**: the table from its template, one row per
 item as the author brought it — class, new location, kept in git (yes / no:
 private / no: byproduct / no: too large / no: git ignores .log files), why. The Item cell of a file from the inbox is its path there, `raw/inbox/<its path>`, alone in its
 cell: that is how the check knows a `.log` or `.out` left in the inbox had its
-source beside it before you moved the source. A file left in the inbox for
+source beside it before you moved the source. A `.log` or `.out` that stays in
+`raw/inbox/` after `/ingest` moved its source out of the same folder is excused
+only by a manifest row of its own, which the ingest that moved the source
+writes: its path in the inbox, alone in its cell, and `no: byproduct`. A later
+run never writes a `no: byproduct` row for a `.log` or `.out` that arrived after
+its source was moved out: that file is unsorted, whatever the source's row says.
+Such a late file goes by the `byproduct` row of the table in step 1 like any
+other `.log` or `.out` with no source beside it: a Stata or SAS log with a
+script of the same stem is `code`; any other is `unknown`, and your question
+tells the author that if it is only build output they may delete it, which
+clears the check. You delete nothing.
+A file left in the inbox for
 the author's answer gets a row too: class `unknown`, its location
 `raw/inbox/<its path>`, kept in git `no: waiting for your answer`, and the
 question as the why; that row does not make the check pass. Write the new location as the
@@ -498,9 +509,11 @@ before it, which are not the count. It can be red for four reasons, and each has
   could not classify stays in the inbox with your question in the report, and
   then the check stays red until the author answers: that is what it is for.
   Say so in the report and in the hand-off, with the number of files waiting.
-  A manifest row does not make an inbox file pass, and you never claim the
-  ingest is complete while one waits. Only a byproduct, or a file too large
-  for git recorded as step 1 says, may stay.
+  The row with your question does not make an inbox file pass, and you never
+  claim the ingest is complete while one waits. Only a byproduct (a `.log` or
+  `.out` left when you moved its source out needs the row of its own that
+  step 1 describes, written on that run), or a file too large for git recorded
+  as step 1 says, may stay.
 - **`raw/manuscript/` differs from the record of version 1.0**: step 1,
   "Version 1.0 is filled once". It needs the author's yes, so report it.
 - **The border in `wiki/`**: step 3, "From the R package and the generator's

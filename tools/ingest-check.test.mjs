@@ -593,8 +593,11 @@ test('once /ingest has moved the source out of the inbox, the .log it left besid
   try {
     mkdirSync(join(root, 'raw', 'drafts'), { recursive: true });
     renameSync(join(root, 'raw', 'inbox', 'thesis.tex'), join(root, 'raw', 'drafts', 'thesis.tex'));
-    // the manifest's Item cell says where the source was in the inbox: that pairs the log with it
+    // the manifest's Item cell says where the source was in the inbox: that pairs the log with it,
+    // once the log has the row of its own the moving ingest writes
     listInManifest(root, [['raw/inbox/thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
+    assert.equal(check(root).status, 1, 'the source\'s row alone excuses no log');
+    writeFileSync(join(root, 'raw', 'MANIFEST.md'), readFileSync(join(root, 'raw', 'MANIFEST.md'), 'utf8') + '| raw/inbox/thesis.log | byproduct | raw/inbox/thesis.log | no: byproduct | build output |\n');
     const { status, out } = check(root);
     assert.equal(status, 0, out);
   } finally { rmSync(root, { recursive: true, force: true }); }
@@ -616,6 +619,8 @@ test('review round 1: a source of the same name elsewhere in raw/ does not make 
     mkdirSync(join(moved, 'raw', 'drafts'), { recursive: true });
     renameSync(join(moved, 'raw', 'inbox', 'sub', 'thesis.tex'), join(moved, 'raw', 'drafts', 'thesis.tex'));
     listInManifest(moved, [['raw/inbox/thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
+    const own = '| raw/inbox/sub/thesis.log | byproduct | raw/inbox/sub/thesis.log | no: byproduct | build output |\n';
+    writeFileSync(join(moved, 'raw', 'MANIFEST.md'), readFileSync(join(moved, 'raw', 'MANIFEST.md'), 'utf8') + own);
     assert.equal(check(moved).status, 1, 'a row for raw/inbox/thesis.tex does not pair raw/inbox/sub/thesis.log');
     listInManifest(moved, [['raw/inbox/sub/thesis.tex', 'drafts', 'raw/drafts/thesis.tex']]);
     assert.equal(check(moved).status, 0, check(moved).out);
@@ -869,4 +874,119 @@ test('review round 3: a .log or .out never counts as a version 1.0 file, with or
   // and the skill leaves them out of the record in the same words
   const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
   assert.ok(skill.includes('leaving out `LOCKED.md`, `.gitkeep`, build byproducts and every `.log` or `.out`'), 'the record rule does not leave out every .log and .out');
+});
+
+// ── wi-20261203-ingest-later-log-same-stem ──────────────────────────────────
+// A .log or .out left in the inbox when /ingest moved its source out is excused
+// only by a manifest row of its own, written by that ingest. The source's row
+// alone (Item cell raw/inbox/<stem>.tex), which the manifest keeps on every
+// run, excuses nothing: a log of the same stem dropped in later is unsorted.
+
+/** The rule the check applies, in the same words in the skill and both manuals. */
+const LEFTOVER_RULE = 'A `.log` or `.out` that stays in `raw/inbox/` after `/ingest` moved its source out of the same folder is excused only by a manifest row of its own, which the ingest that moved the source writes: its path in the inbox, alone in its cell, and `no: byproduct`. A later run never writes a `no: byproduct` row for a `.log` or `.out` that arrived after its source was moved out: that file is unsorted, whatever the source\'s row says.';
+
+/** Move a file inside `root`, as /ingest's step 1 does. */
+function moveIn(root, from, to) {
+  mkdirSync(dirname(join(root, to)), { recursive: true });
+  renameSync(join(root, from), join(root, to));
+}
+/** Append rows to the manifest as written: [Item, class, Now at, Kept in git?]. */
+function rowsInManifest(root, rows) {
+  const p = join(root, 'raw', 'MANIFEST.md');
+  writeFileSync(p, readFileSync(p, 'utf8') + rows.map(([item, cls, at, kept]) => `| ${item} | ${cls} | ${at} | ${kept} | sorted |\n`).join(''));
+}
+const SOURCE_ROW = ['raw/inbox/analysis.tex', 'drafts', 'raw/drafts/analysis.tex', 'yes'];
+const LEFTOVER_ROW = ['raw/inbox/analysis.log', 'byproduct', 'raw/inbox/analysis.log', 'no: byproduct'];
+const countLine = (out) => out.split('\n').find((l) => l.startsWith('ingest-check:'));
+
+test('a .log dropped into the inbox after an earlier ingest moved its source out is unsorted', () => {
+  // an earlier ingest moved analysis.tex out of the inbox, with no log beside it
+  const root = repo({ 'raw/drafts/analysis.tex': '% invented\n' });
+  try {
+    rowsInManifest(root, [SOURCE_ROW]);
+    assert.equal(check(root).status, 0, check(root).out);
+    // weeks later the author drops a Stata log of the same stem
+    writeFileSync(join(root, 'raw', 'inbox', 'analysis.log'), 'invented Stata log\n');
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.match(out, /unsorted in raw\/inbox\/[\s\S]*raw\/inbox\/analysis\.log\s+→ its name does not say/);
+    assert.match(countLine(out), /^ingest-check: 1\/2 /, out);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a .log left beside its source on the ingest that moves it is not counted, by its own row', () => {
+  const root = repo(prefixed('raw/inbox/', { 'analysis.tex': '% invented\n', 'analysis.log': '', 'analysis.aux': '' }));
+  try {
+    // before the move: beside its source, a byproduct
+    assert.doesNotMatch(check(root).out, /raw\/inbox\/analysis\.log/);
+    moveIn(root, 'raw/inbox/analysis.tex', 'raw/drafts/analysis.tex');
+    // the ingest that moves the source writes the source's row and the leftover's own
+    rowsInManifest(root, [SOURCE_ROW, LEFTOVER_ROW]);
+    const { status, out } = check(root);
+    assert.equal(status, 0, out);
+    assert.doesNotMatch(out, /raw\/inbox\/analysis\.log/);
+    assert.match(countLine(out), /^ingest-check: 1\/1 /, out);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the source\'s row alone no longer excuses the log it left: the leftover needs its own row', () => {
+  const root = repo(prefixed('raw/inbox/', { 'analysis.tex': '% invented\n', 'analysis.log': '' }));
+  try {
+    moveIn(root, 'raw/inbox/analysis.tex', 'raw/drafts/analysis.tex');
+    rowsInManifest(root, [SOURCE_ROW]);
+    const { status, out } = check(root);
+    assert.equal(status, 1, out);
+    assert.ok(out.includes('raw/inbox/analysis.log'), out);
+    // a row of its own that says something other than `no: byproduct` excuses nothing either
+    rowsInManifest(root, [['raw/inbox/analysis.log', 'unknown', 'raw/inbox/analysis.log', 'no: waiting for your answer']]);
+    assert.equal(check(root).status, 1, check(root).out);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a leftover recorded by that ingest stays excused on later checks; a new file of its stem is unsorted', () => {
+  const root = repo(prefixed('raw/inbox/', { 'analysis.tex': '% invented\n', 'analysis.log': '' }));
+  try {
+    moveIn(root, 'raw/inbox/analysis.tex', 'raw/drafts/analysis.tex');
+    rowsInManifest(root, [SOURCE_ROW, LEFTOVER_ROW]);
+    // a later ingest sorts something else and keeps every earlier row
+    writeFileSync(join(root, 'raw', 'inbox', 'notes.md'), '# invented notes\n');
+    assert.equal(check(root).status, 1, 'notes.md waits');
+    moveIn(root, 'raw/inbox/notes.md', 'raw/drafts/notes.md');
+    rowsInManifest(root, [['raw/inbox/notes.md', 'drafts', 'raw/drafts/notes.md', 'yes']]);
+    let { status, out } = check(root);
+    assert.equal(status, 0, out);
+    assert.match(countLine(out), /^ingest-check: 2\/2 /, out);
+    // the leftover's row names one file: a .out of the same stem, or a log in another folder, is the author's
+    writeFileSync(join(root, 'raw', 'inbox', 'analysis.out'), 'invented SAS output\n');
+    mkdirSync(join(root, 'raw', 'inbox', 'sub'), { recursive: true });
+    writeFileSync(join(root, 'raw', 'inbox', 'sub', 'analysis.log'), 'invented Stata log\n');
+    ({ status, out } = check(root));
+    assert.equal(status, 1, out);
+    assert.ok(out.includes('raw/inbox/analysis.out'), out);
+    assert.ok(out.includes('raw/inbox/sub/analysis.log'), out);
+    assert.doesNotMatch(out, /raw\/inbox\/analysis\.log/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the skill, AGENTS.md and KNOWLEDGE.md state the rule for a leftover log the way the check applies it', () => {
+  for (const path of ['.claude/skills/ingest/SKILL.md', 'AGENTS.md', 'KNOWLEDGE.md']) {
+    const text = read(path).replace(/\s+/g, ' ');
+    assert.ok(text.includes(LEFTOVER_RULE), `${path} does not state the rule`);
+    // what a later run never writes is a `no: byproduct` row, not any row: the late file gets
+    // the row of an `unknown` file waiting for the author's answer
+    assert.ok(!text.includes('A later run never writes one'), `${path} says a later run writes no row at all`);
+  }
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  // the table's byproduct row no longer lets the source's row alone excuse a log
+  const row = skill.split('| `byproduct` |')[1].split('| `unknown` |')[0];
+  assert.doesNotMatch(row, /as its manifest row's Item cell records/);
+  assert.match(row, /a manifest row of its own/);
+  // a same-stem source that left the inbox on an earlier run is "no such file" for a late log
+  assert.match(row, /with no such file \(or with one that left the inbox on an earlier run, before this `\.log` or `\.out` arrived\) is not a byproduct/);
+  // the late file: code or unknown, the question offers deletion, and /ingest deletes nothing
+  assert.ok(skill.includes('any other is `unknown`, and your question tells the author that if it is only build output they may delete it, which clears the check. You delete nothing.'), 'the skill does not say what happens to a late log');
+  // INBOX.md tells the author the same in its own words
+  const inbox = read('raw/INBOX.md').replace(/\s+/g, ' ');
+  assert.ok(inbox.includes('on the run that moved its source'), 'INBOX.md does not say only that run leaves a log behind');
+  assert.ok(inbox.includes('If one you dropped in later is only build output, you may delete it yourself, which clears the check; `/ingest` deletes nothing.'), 'INBOX.md does not say the author may delete a late build log');
 });
