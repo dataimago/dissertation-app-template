@@ -883,7 +883,7 @@ test('review round 3: a .log or .out never counts as a version 1.0 file, with or
 // run, excuses nothing: a log of the same stem dropped in later is unsorted.
 
 /** The rule the check applies, in the same words in the skill and both manuals. */
-const LEFTOVER_RULE = 'A `.log` or `.out` that stays in `raw/inbox/` after `/ingest` moved its source out of the same folder is excused only by a manifest row of its own, which the ingest that moved the source writes: its path in the inbox, alone in its cell, and `no: byproduct`. A later run never writes one, so a `.log` or `.out` that arrives after its source was moved out is unsorted, whatever the source\'s row says.';
+const LEFTOVER_RULE = 'A `.log` or `.out` that stays in `raw/inbox/` after `/ingest` moved its source out of the same folder is excused only by a manifest row of its own, which the ingest that moved the source writes: its path in the inbox, alone in its cell, and `no: byproduct`. A later run never writes a `no: byproduct` row for a `.log` or `.out` that arrived after its source was moved out: that file is unsorted, whatever the source\'s row says.';
 
 /** Move a file inside `root`, as /ingest's step 1 does. */
 function moveIn(root, from, to) {
@@ -970,14 +970,23 @@ test('a leftover recorded by that ingest stays excused on later checks; a new fi
 
 test('the skill, AGENTS.md and KNOWLEDGE.md state the rule for a leftover log the way the check applies it', () => {
   for (const path of ['.claude/skills/ingest/SKILL.md', 'AGENTS.md', 'KNOWLEDGE.md']) {
-    assert.ok(read(path).replace(/\s+/g, ' ').includes(LEFTOVER_RULE), `${path} does not state the rule`);
+    const text = read(path).replace(/\s+/g, ' ');
+    assert.ok(text.includes(LEFTOVER_RULE), `${path} does not state the rule`);
+    // what a later run never writes is a `no: byproduct` row, not any row: the late file gets
+    // the row of an `unknown` file waiting for the author's answer
+    assert.ok(!text.includes('A later run never writes one'), `${path} says a later run writes no row at all`);
   }
   const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
   // the table's byproduct row no longer lets the source's row alone excuse a log
   const row = skill.split('| `byproduct` |')[1].split('| `unknown` |')[0];
   assert.doesNotMatch(row, /as its manifest row's Item cell records/);
   assert.match(row, /a manifest row of its own/);
+  // a same-stem source that left the inbox on an earlier run is "no such file" for a late log
+  assert.match(row, /with no such file \(or with one that left the inbox on an earlier run, before this `\.log` or `\.out` arrived\) is not a byproduct/);
+  // the late file: code or unknown, the question offers deletion, and /ingest deletes nothing
+  assert.ok(skill.includes('any other is `unknown`, and your question tells the author that if it is only build output they may delete it, which clears the check. You delete nothing.'), 'the skill does not say what happens to a late log');
   // INBOX.md tells the author the same in its own words
   const inbox = read('raw/INBOX.md').replace(/\s+/g, ' ');
   assert.ok(inbox.includes('on the run that moved its source'), 'INBOX.md does not say only that run leaves a log behind');
+  assert.ok(inbox.includes('If one you dropped in later is only build output, you may delete it yourself, which clears the check; `/ingest` deletes nothing.'), 'INBOX.md does not say the author may delete a late build log');
 });

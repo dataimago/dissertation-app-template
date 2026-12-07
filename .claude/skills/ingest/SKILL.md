@@ -110,7 +110,7 @@ then a light look at text files and **only the header row** of tabular ones:
 | `thesis-formatting` | institutional formatting guidelines, sample front matter; a class or style file (`.cls`, `.sty`) that is not part of a finished dissertation being brought in | `raw/thesis-formatting/` |
 | `data` | `.csv`, `.tsv`, `.xlsx`, `.rds`, `.rda`, `.parquet`, `.sav`, `.dta`, `.sas7bdat`, `.json` data dumps | `raw/data/` — listed and characterised (rows unknown, columns from the header), never opened further |
 | `private` | any file whose **name or header row** suggests personal identifiers — name, address, email, phone, SSN, student id, DOB, IP — and anything the author flags | `raw/private/` (gitignored) |
-| `byproduct` | `.aux`, `.bbl`, `.blg`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store`; `.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd (in `raw/inbox/`, also once you have moved that file out of the same inbox folder, but only with a manifest row of its own, written on that run: `raw/MANIFEST.md` below): a Stata or SAS log, or a program's `.out`, with no such file is not a byproduct: it is the author's output, filed `code` to `raw/code/`, beside it, when a script of the same stem (ending .do, .sas, .sps, .R, .py or .jl: the `code` row) came with it; with no such script, it is `unknown` and you ask the author where it belongs | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there) |
+| `byproduct` | `.aux`, `.bbl`, `.blg`, `.toc`, `.synctex.gz`, `_site/`, `.quarto/`, `__pycache__/`, `.Rhistory`, `.DS_Store`; `.log` and `.out` only beside a file of the same stem ending .tex, .Rnw or .qmd (in `raw/inbox/`, also once you have moved that file out of the same inbox folder, but only with a manifest row of its own, written on that run: `raw/MANIFEST.md` below): a Stata or SAS log, or a program's `.out`, with no such file (or with one that left the inbox on an earlier run, before this `.log` or `.out` arrived) is not a byproduct: it is the author's output, filed `code` to `raw/code/`, beside it, when a script of the same stem (ending .do, .sas, .sps, .R, .py or .jl: the `code` row) came with it; with no such script, it is `unknown` and you ask the author where it belongs | excluded (left out of git; pointer only; one found in `raw/inbox/` stays there) |
 | `unknown` | anything else | ask the author in the report; leave in `raw/inbox/`, where `npm run ingest:check` keeps it listed until it has a place (step 6) |
 
 A real R package (a folder holding a `DESCRIPTION`) is not copied into
@@ -250,8 +250,13 @@ source beside it before you moved the source. A `.log` or `.out` that stays in
 `raw/inbox/` after `/ingest` moved its source out of the same folder is excused
 only by a manifest row of its own, which the ingest that moved the source
 writes: its path in the inbox, alone in its cell, and `no: byproduct`. A later
-run never writes one, so a `.log` or `.out` that arrives after its source was
-moved out is unsorted, whatever the source's row says.
+run never writes a `no: byproduct` row for a `.log` or `.out` that arrived after
+its source was moved out: that file is unsorted, whatever the source's row says.
+Such a late file goes by the `byproduct` row of the table in step 1 like any
+other `.log` or `.out` with no source beside it: a Stata or SAS log with a
+script of the same stem is `code`; any other is `unknown`, and your question
+tells the author that if it is only build output they may delete it, which
+clears the check. You delete nothing.
 A file left in the inbox for
 the author's answer gets a row too: class `unknown`, its location
 `raw/inbox/<its path>`, kept in git `no: waiting for your answer`, and the

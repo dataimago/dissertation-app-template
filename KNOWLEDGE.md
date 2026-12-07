@@ -68,9 +68,9 @@ thesis/       your chapters as .qmd (no R package, or an existing one; a referen
   A `.log` or `.out` that stays in `raw/inbox/` after `/ingest` moved its source
   out of the same folder is excused only by a manifest row of its own, which the
   ingest that moved the source writes: its path in the inbox, alone in its cell,
-  and `no: byproduct`. A later run never writes one, so a `.log` or `.out` that
-  arrives after its source was moved out is unsorted, whatever the source's row
-  says.
+  and `no: byproduct`. A later run never writes a `no: byproduct` row for a
+  `.log` or `.out` that arrived after its source was moved out: that file is
+  unsorted, whatever the source's row says.
 
 ## Page contract
 
