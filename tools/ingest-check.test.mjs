@@ -1045,10 +1045,17 @@ test('the page contract has a type for index.md and log.md and asks them for no 
   for (const t of ['index', 'log']) assert.ok(types.includes(t), `the type list has no ${t}`);
   // nothing else in the manual still counts those two pages as lacking something
   assert.ok(knowledge.includes('on any other page, a missing `sources:` makes it a guess'), 'the contract still calls every page without sources a guess');
-  assert.ok(knowledge.includes('pages with no `sources:` (`index.md` and `log.md` have none)'), 'Lint still counts index.md and log.md');
+  assert.ok(knowledge.includes('pages other than `index.md` and `log.md` with no `sources:`'), 'Lint still counts index.md and log.md');
+  const sample = knowledge.slice(knowledge.indexOf('sources: [raw/research/rubin-1976.pdf]'), knowledge.indexOf('tags: [..]'));
+  assert.ok(sample.includes('never an empty list (index.md and log.md have no sources: line)'), 'the frontmatter sample asks every page for sources');
 });
 
 test('both manuals say the proposals record is not written when the tool lists no file', () => {
-  const clause = 'not written when `node tools/ingest-sources.mjs` lists no file';
-  for (const manual of ['AGENTS.md', 'KNOWLEDGE.md']) assert.ok(writesList(manual).includes(clause), `${manual} says the record is kept on each run, with no exception`);
+  const clause = 'not written when `node tools/ingest-sources.mjs` lists no file under `package:` or `generated:`, and one from an earlier run is then left as it is';
+  for (const manual of ['AGENTS.md', 'KNOWLEDGE.md']) assert.ok(writesList(manual).includes(clause), `${manual} does not give the skill's condition for the record`);
+  assert.ok(skillPart('## 6. The report', '## 7. Hand-off').includes('one from an earlier run is left as it is'), 'the skill does not say an earlier record is left');
+  // the workflow bullet goes by what the tool lists, not by a package or a folder existing
+  const bullet = flatDoc('KNOWLEDGE.md').split('- **Ingest (`/ingest`)**')[1].split('- **Import manuscript')[0];
+  assert.doesNotMatch(bullet, /If you have an R package/);
+  assert.ok(bullet.includes('When `node tools/ingest-sources.mjs` lists a file under `package:` or `generated:`'), 'the workflow does not give the condition');
 });

@@ -474,9 +474,9 @@ listed, or its `none` line as printed; then each proposal from
 `raw/inventory/package-proposals.md` with its status, the pages written because
 the author accepted them, and the accepted bibliography entries still to be
 copied in by "Add my references to the thesis". When it listed no file under
-either, you write no `raw/inventory/package-proposals.md`: the section holds the
-`none` lines, and the proposals of an earlier run, if that file is already
-there. If any `.bib` is in
+either, you write no `raw/inventory/package-proposals.md`, and one from an
+earlier run is left as it is: the section holds the `none` lines, and the
+proposals of an earlier run, if that file is already there. If any `.bib` is in
 `raw/research/`, add **Your references**: each file with its entry count, that
 the thesis cites from `references.bib` in the book folder (`node tools/book-home.mjs`
 names it) and not from `raw/`,
