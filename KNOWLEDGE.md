@@ -43,8 +43,9 @@ thesis/       your chapters as .qmd (no R package, or an existing one; a referen
   changes: classify what is in `raw/` (and `raw/inbox/`), write `raw/MANIFEST.md`
   and `raw/inventory/corpus-inventory.yaml`, write one `wiki/sources/` page per
   source, seed the synthesis pages, and end with `wiki/analyses/ingest-report.md`
-  plus one work item per gap. If you have an R package (or `wiki/generated/`
-  exists), it also reads what `node tools/ingest-sources.mjs` lists, in place and
+  plus one work item per gap. A file waiting in `raw/inbox/` for the author's
+  answer is not a gap and gets no work item. If you have an R package (or
+  `wiki/generated/` exists), it also reads what `node tools/ingest-sources.mjs` lists, in place and
   without changing it, and proposes pages and bibliography entries from it one
   by one in `raw/inventory/package-proposals.md`: it writes a page only after
   your yes, keeps your answers on a re-run, and an entry you accepted reaches
@@ -62,8 +63,9 @@ thesis/       your chapters as .qmd (no R package, or an existing one; a referen
   `analyses/`.
 - **Write** — ground each claim in a wiki page or source (read `writing/STYLE.md`
   first); flag unsupported claims rather than smoothing them over.
-- **Lint** — orphan pages, broken `[[links]]`, pages with no `sources:`, `raw/`
-  files no page cites, files still unsorted in `raw/inbox/`, and files added to
+- **Lint** — orphan pages, broken `[[links]]`, pages with no `sources:`
+  (`index.md` and `log.md` have none), `raw/` files no page cites, files still
+  unsorted in `raw/inbox/`, and files added to
   `raw/manuscript/` after version 1.0 was recorded (`npm run ingest:check`).
   A `.log` or `.out` that stays in `raw/inbox/` after `/ingest` moved its source
   out of the same folder is excused only by a manifest row of its own, which the
@@ -79,7 +81,7 @@ Every wiki page has YAML frontmatter:
 ```yaml
 ---
 title: …
-type: source | theory | method | finding | argument | analysis | connection | overview | glossary | log
+type: source | theory | method | finding | argument | analysis | connection | overview | glossary | index | log
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
 sources: [raw/research/rubin-1976.pdf]     # raw/ paths this page rests on, wiki pages, a path node tools/ingest-sources.mjs lists (packages/r-packages/…, wiki/generated/…), or dataimago-spec.yaml for your interview answers; never an empty list
@@ -90,15 +92,19 @@ generator: dissertation-app-template/ingest # on seeded pages only
 ```
 
 and a `## Related pages` block of `[[page-name]]` links. One fact, one page;
-kebab-case filenames; no orphans. `sources:` is what makes provenance
-machine-checkable: a page without it is a guess.
+kebab-case filenames; no orphans.
+
+`wiki/index.md` and `wiki/log.md` are the wiki's own catalog and history and
+rest on no source: their `type:` is `index` and `log`, and neither has a
+`sources:` line. `sources:` is what makes provenance machine-checkable: on any
+other page, a missing `sources:` makes it a guess.
 
 ## Rules
 
 - You own `wiki/`; you never modify `raw/`. The skills make these writes under `raw/`, each only when it says, and no others:
 
   1. `/ingest` moves each file out of `raw/inbox/` into its category, on each run (creating a category folder an older repository lacks). It never edits a file's contents.
-  2. `/ingest` keeps its own records, which are not the author's files, on each run: `raw/MANIFEST.md`, `raw/inventory/corpus-inventory.yaml` and `raw/inventory/package-proposals.md` (each proposal from the R package and the author's answer to it); and it moves an earlier stand-alone run's three files, unedited, to `raw/inventory/stand-alone/`.
+  2. `/ingest` keeps its own records, which are not the author's files, on each run: `raw/MANIFEST.md`, `raw/inventory/corpus-inventory.yaml` and `raw/inventory/package-proposals.md` (each proposal from the R package and the author's answer to it; not written when `node tools/ingest-sources.mjs` lists no file); and it moves an earlier stand-alone run's three files, unedited, to `raw/inventory/stand-alone/`.
   3. `/ingest` writes `raw/inventory/version-1.0-files.txt`, the record of version 1.0, once: when it has filed a finished dissertation in `raw/manuscript/`, or with no file lines when `node tools/book-home.mjs` prints `home: referenced`. In a repository set up before that record existed, it writes it only after the author has seen the list and said yes.
   4. After the author's yes, `/ingest` moves a file that was added to `raw/manuscript/` after version 1.0 was recorded out to the folder it belongs in.
   5. After the author's yes, `/ingest` puts back a version 1.0 file that is missing from `raw/manuscript/`, with `git restore --source=<commit> --worktree -- "raw/manuscript/<file>"`, as git has it, byte for byte. That is not a rewrite of the manuscript, and the AI never commits or stages it.
