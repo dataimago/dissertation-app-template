@@ -421,3 +421,30 @@ test('the line added to LOCKED.md has the originals win about what version 1.0 s
   }
   assert.ok(!skill.includes('if the two ever disagree'), 'the old line, which reads as the originals overriding a revision, is still there');
 });
+
+test('finish reads no map that is a link or private', () => {
+  const root = scratch();
+  const map = '{"labels":{},"refs":[],"missing":["SYNTHETIC-SECRET"]}\n';
+  put(root, 'raw/private/map.json', map);
+  put(root, 'work/real.json', map);
+  mkdirSync(join(root, 'linked'));
+  symlinkSync(join(root, 'work/real.json'), join(root, 'linked/crossrefs.json'));
+  const qmd = put(root, 'work/01.qmd', 'Text.\n');
+  for (const path of ['raw/private/map.json', 'linked/crossrefs.json', 'work/absent.json']) {
+    const run = tool(root, 'finish', '--map', path, qmd);
+    assert.notEqual(run.status, 0, `${path} was read`);
+    assert.ok(!run.stdout.includes('SYNTHETIC-SECRET'));
+    assert.match(run.stderr, /is not read/);
+  }
+  assert.ok(ok(tool(root, 'finish', '--map', 'work/real.json', qmd)).includes('SYNTHETIC-SECRET'));
+});
+
+test('AGENTS.md draws the line the LOCKED.md sentence draws, and lists the tool', () => {
+  const agents = flat('AGENTS.md');
+  assert.ok(agents.includes('Where the files of version 1.0 and anything else disagree about what version 1.0 says, they win. A revision the author asks for in the working copy differs from them on purpose, and they do not override it.'), 'AGENTS.md does not say that the originals do not override a revision');
+  assert.match(read('AGENTS.md'), /^\| `tools\/crossrefs\.mjs` \| .*`\/import-manuscript`.* \|$/m);
+});
+
+test("the skill has the import report say that a figure's short caption may be lost", () => {
+  assert.ok(flat(SKILL).includes("Say there too, in one line, that a figure's short caption (`\\caption[…]`) may be lost in the conversion, and that the author should check the figure captions."));
+});

@@ -479,6 +479,7 @@ function report(files, extra, missing) {
 }
 
 function finish(mapPath, paths) {
+  if (mapPath && !mayRead(resolve(mapPath))) fail(`${mapPath} is not read: it is missing, a link, or under raw/private/.`);
   const map = mapPath ? JSON.parse(readFileSync(mapPath, 'utf8')) : { labels: {}, refs: [], missing: [] };
   const files = paths.map((path) => ({ path, name: basename(path), text: readFileSync(path, 'utf8') }));
   const before = files.map((f) => f.text);

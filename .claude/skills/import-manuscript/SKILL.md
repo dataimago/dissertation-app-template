@@ -270,7 +270,9 @@ list: copy the `## Cross-references` section it prints, whole, into
 converted and every number typed by hand. The program finds a typed number only
 after a word such as Table, Figure, Equation, Section, Chapter or Appendix: read
 the chapters for others (a bare "(3)" for an equation, "the second table") and
-add each one you find to that section, by name, with its file. Its `type:` is `analysis` and its `sources:` names the files under
+add each one you find to that section, by name, with its file. Say there too, in
+one line, that a figure's short caption (`\caption[…]`) may be lost in the
+conversion, and that the author should check the figure captions. Its `type:` is `analysis` and its `sources:` names the files under
 `raw/manuscript/` you converted from; where the dissertation stays in the
 referenced repository, `raw/inventory/corpus-inventory.yaml`. Link it from
 `wiki/index.md`; add an entry to `wiki/log.md`
