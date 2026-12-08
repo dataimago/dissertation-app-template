@@ -10,7 +10,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "ingest:check": "node tools/ingest-check.mjs",
-    "test": "node --test tools/read-links.test.mjs tools/book-home.test.mjs tools/orient.test.mjs tools/ingest-check.test.mjs tools/ingest-sources.test.mjs tools/ingest-fixtures.test.mjs"
+    "test": "node --test tools/read-links.test.mjs tools/book-home.test.mjs tools/orient.test.mjs tools/ingest-check.test.mjs tools/ingest-sources.test.mjs tools/ingest-fixtures.test.mjs tools/crossrefs.test.mjs"
   },
   "dependencies": {
     "@dataimago/tokens-neutral": "^0.1.0-alpha.0",
