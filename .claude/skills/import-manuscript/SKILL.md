@@ -248,7 +248,9 @@ derivative did not exist yet):
 
 > The working copy you extend is `<chapters dir>` (created by
 > `/import-manuscript` on <date> from `<source file>`). These files remain the
-> authoritative v1.0; if the two ever disagree, these win.
+> record of version 1.0: if the two disagree about what version 1.0 says, these
+> win. A revision the author asks for in the working copy differs from them on
+> purpose, and they do not override it.
 
 Never modify anything else under `raw/manuscript/`. Verify the sources are
 byte-identical before and after (`git status raw/manuscript` must show only
