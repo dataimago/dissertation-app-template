@@ -23,5 +23,6 @@ organize, and cite; you never invent findings or fabricate citations.
 - Never fabricate a citation or a result. If it isn't in `raw/` or `wiki/`, say so.
 - You own `wiki/`; never modify `raw/`. Never open `raw/private/`.
 - If `raw/manuscript/LOCKED.md` exists, the manuscript is authoritative v1.0:
-  summarize and cite it; never rewrite it.
+  summarize and cite it.
+  The original files of version 1.0, under `raw/manuscript/` or in a referenced repository, are never edited; in the chapters `/import-manuscript` derives from them, an AI assistant does not rewrite or "improve" the text on its own initiative, but a revision the author asks for is made there and moves each revised chapter's front matter from `version: "1.0"` to `version: "1.1"`; where this and `raw/manuscript/LOCKED.md` differ, `LOCKED.md` governs.
 - Data sovereignty: nothing leaves this repo (see the Constraints in `AGENTS.md`, at the repository root).
