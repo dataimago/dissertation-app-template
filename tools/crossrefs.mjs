@@ -18,7 +18,7 @@
 // A reference is converted only when its target was seen to get the label. It
 // writes nothing under raw/. Needs Node.js only.
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const COPY = Object.fromEntries(
@@ -212,14 +212,26 @@ function mayRead(path, top = dirname(path)) {
   return real === join(realpathSync(top), relative(top, path)) && !isPrivate(path) && !isPrivate(real);
 }
 
+// Whether a path, however it is spelled, comes to a file under a raw/private/:
+// as written once `.` and `..` are taken out, or seen from any folder it may be
+// read from, a link followed. One built from a macro cannot be worked out here.
+const comesToPrivate = (name, bases) => name.includes('\\') || isPrivate(normalize(name)) || bases.some((base) => {
+  const path = resolve(base, name);
+  return isPrivate(path) || [path, `${path}.tex`, `${path}.sty`].some((p) => existsSync(p) && isPrivate(realpathSync(p)));
+});
+
 // pandoc follows these on its own: one that names a private file is taken out.
-const withoutPrivate = (text, state) => text.replace(
-  /\\(?:subfile|subfileinclude|usepackage|RequirePackage|(?:sub)?import\*?)\s*(?:\[[^\]]*\]\s*)?(?:\{[^{}]*\}\s*?)+/g,
-  (all) => {
-    const named = [...all.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]).join('/').split(',');
-    if (!named.some((name) => isPrivate(name.trim()))) return all;
-    state.missing.push(named.find((name) => isPrivate(name.trim())).trim());
-    return '';
+// \import and \subimport give a folder and a file, joined here; a package list
+// is several names.
+const withoutPrivate = (text, bases, state) => text.replace(
+  /\\(subfile|subfileinclude|usepackage|RequirePackage|import|subimport)(?![A-Za-z])\*?\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}(\s*\{([^{}]*)\})?/g,
+  (all, command, first, group, second) => {
+    const joined = command.endsWith('import');
+    const names = joined ? [`${first.trim()}/${(second ?? '').trim()}`] : first.split(',').map((n) => n.trim());
+    const hidden = names.find((name) => comesToPrivate(name, bases));
+    if (hidden === undefined) return all;
+    state.missing.push(hidden);
+    return joined ? '' : (group ?? '');
   },
 );
 
@@ -230,7 +242,8 @@ function inlined(path, file, top, state, open = new Set()) {
   const seen = visible(text);
   const pieces = [];
   let done = 0;
-  const own = (from, to) => pieces.push({ text: withoutPrivate(text.slice(from, to), state), file, line: text.slice(0, from).split('\n').length });
+  const bases = [dirname(path), top, process.cwd(), state.folder];
+  const own = (from, to) => pieces.push({ text: withoutPrivate(text.slice(from, to), bases, state), file, line: text.slice(0, from).split('\n').length });
   for (const m of seen.matchAll(/\\(?:input|include)(?![A-Za-z])\s*(?:\{([^}#]*)\}|([^\s{}\\#%]+))/g)) {
     const name = (m[1] ?? m[2]).trim();
     const found = [name, `${name}.tex`].map((n) => resolve(top, n))
@@ -260,7 +273,7 @@ function locator(pieces) {
 }
 
 function prepare(folder, sources) {
-  const state = { labels: {}, refs: [], missing: [], ids: new Set(), count: 0 };
+  const state = { labels: {}, refs: [], missing: [], ids: new Set(), count: 0, folder: resolve(folder) };
   const twice = sources.map((s) => basename(s)).find((name, i, all) => all.indexOf(name) !== i);
   if (twice) fail(`two of the sources are called ${twice}, and the copies would overwrite each other; prepare them under different names.`);
   const refused = sources.find((source) => !mayRead(resolve(source)));

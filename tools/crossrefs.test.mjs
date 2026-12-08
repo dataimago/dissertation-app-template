@@ -480,3 +480,33 @@ test("raw/private/ is refused wherever it is: a referenced repository's too", ()
   }
   assert.ok(!existsSync(join(root, 'refused/secret.tex')));
 });
+
+test('no spelling of a private path stays in the copy, for any command pandoc follows', () => {
+  const root = scratch();
+  put(root, 'raw/private/s.tex', 'SYNTHETIC-SECRET\n');
+  put(root, 'raw/foo/keep.tex', 'x\n');
+  put(root, 'raw/manuscript/keep.sty', 'x\n');
+  symlinkSync(join(root, 'raw/private/s.tex'), join(root, 'raw/manuscript/linked.tex'));
+  const spellings = [
+    '\\subfile{raw/foo/../private/s}',
+    '\\subimport{raw/}{private/s}',
+    '\\import{raw/foo/}{../private/s}',
+    '\\subimport*{../}{private/s}',
+    '\\subfile{../private/s}', // from the source's own folder
+    '\\subfileinclude{./..//private/./s}',
+    '\\usepackage{amsmath, ../private/s}',
+    '\\RequirePackage[x]{raw/foo/../private/s}',
+    '\\subfile{linked}',
+    '\\newcommand{\\where}{raw/private}\\subfile{\\where/s}',
+    '\\input{raw/foo/../private/s}',
+    '\\include{../private/s}',
+    '\\input{linked}',
+  ];
+  put(root, 'raw/manuscript/main.tex', `${spellings.map((s, i) => `L${i} ${s} R`).join('\n')}\n\\usepackage{keep}\n\\subfile{chapters/one}\n\\subimport{chapters/}{two}\n`);
+  ok(tool(root, 'prepare', 'work', 'raw/manuscript/main.tex'));
+  const marked = get(join(root, 'work/main.tex'));
+  assert.ok(!marked.includes('SYNTHETIC-SECRET'));
+  const left = marked.split('\n').filter((line) => /^L\d/.test(line) && /\\(subfile|subfileinclude|import|subimport|usepackage|RequirePackage|input|include)(?![A-Za-z])/.test(line));
+  assert.deepEqual(left, [], 'pandoc is left a private file to read');
+  for (const kept of ['\\usepackage{keep}', '\\subfile{chapters/one}', '\\subimport{chapters/}{two}']) assert.ok(marked.includes(kept), `${kept} was taken out`);
+});
