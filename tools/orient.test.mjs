@@ -82,8 +82,6 @@ const LOCKED_WORDS = 'The original files of version 1.0, under `raw/manuscript/`
 const SPEAKS_OF_THE_LOCK = [
   'AGENTS.md',
   'KNOWLEDGE.md',
-  'README.md',
-  'raw/README.md',
   '.claude/skills/thesis-build/SKILL.md',
   '.claude/agents/thesis-build-agent.md',
 ];
@@ -124,4 +122,25 @@ test('AGENTS.md forbids replacing the work only on the assistant\'s own initiati
 // revising chapters.
 test('the literature agent keeps to summarize-and-cite', () => {
   assert.ok(flat('.claude/agents/literature-synthesizer.md').includes('summarize and cite it; never rewrite it.'));
+});
+
+// Review round 3. The author's own guides say the same rule in the author's
+// words, not the assistant's procedure; and the manual and the hook, which an
+// assistant meets before any build skill, say a build fix is not a revision.
+const AUTHOR_WORDS = 'Your original files are never changed. In the chapters made from them, your AI assistant does not reword anything on its own, and does not change wording to make the PDF build. A change of wording you ask for is written only after you have seen it and said yes, and that chapter is then marked version 1.1.';
+
+for (const file of ['README.md', 'raw/README.md']) {
+  test(`${file} says what a lock means in the author's words`, () => {
+    assert.ok(flat(file).includes(AUTHOR_WORDS), `${file} does not say: ${AUTHOR_WORDS}`);
+    assert.ok(!flat(file).includes(LOCKED_WORDS), `${file} carries the assistant's sentence`);
+    assert.doesNotMatch(flat(file), /never rewrite the text|or "improve" it\b/, file);
+  });
+}
+
+const BUILD_FIX_WORDS = 'A build fix is not a revision: fixing the build changes no wording in a chapter and no `version:` line.';
+
+test('AGENTS.md and the hook say a build fix is not a revision', () => {
+  assert.ok(flat('AGENTS.md').includes(BUILD_FIX_WORDS), 'AGENTS.md');
+  const out = orient(row('no R package: thesis/ here'), { dirs: ['thesis/chapters'] });
+  assert.equal(lineOf(out, 'A build fix is not a revision').trim(), BUILD_FIX_WORDS);
 });

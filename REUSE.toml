@@ -110,6 +110,7 @@ path = [
   "src/copy/ingest-package-not-checked-out.txt",
   "src/copy/ingest-referenced-no-package.txt",
   "src/copy/locked-chapters.txt",
+  "src/copy/locked-build-fix.txt",
   "src/copy/predates-beta.txt",
   "src/copy/unsupported-book-folder.txt",
   "src/lib/read-links.ts",
