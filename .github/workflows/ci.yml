@@ -50,10 +50,13 @@ jobs:
         run: npm run ingest:check || echo "::warning title=Run /ingest::npm run ingest:check found files in raw/ not in your knowledge base yet, files unsorted in raw/inbox/, raw/manuscript/ differing from the record of version 1.0, or a change in wiki/ where /ingest never writes (or the border in wiki/ could not be checked). This step's log says which; see KNOWLEDGE.md."
 
   # `npm test`: the landing page's link check (src/lib/read-links.ts), the book's
-  # home, the orientation hook, and /ingest's by-name rules and completeness
-  # check (tools/ingest-check.test.mjs). Runs on the template repository too:
+  # home, the orientation hook, /ingest's by-name rules and completeness check
+  # (tools/ingest-check.test.mjs), and /import-manuscript's cross-references
+  # (tools/crossrefs.test.mjs). Runs on the template repository too:
   # the tests substitute no placeholder, need no install (Node runs the
-  # TypeScript module directly) and never touch the network.
+  # TypeScript module directly) and never touch the network. The template
+  # repository also installs pandoc, which runners lack, so the cases that
+  # convert a synthetic manuscript run there; elsewhere they are skipped.
   landing-links:
     runs-on: ubuntu-latest
     steps:
@@ -63,4 +66,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Install pandoc (template repository only)
+        if: github.repository == 'dataimago/dissertation-app-template'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pandoc
+          echo "REQUIRE_PANDOC=1" >> "$GITHUB_ENV"
       - run: npm test
