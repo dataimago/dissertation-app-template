@@ -187,6 +187,42 @@ Words first, then a label.\label{sec:late}
   });
 });
 
+test('a \\notag line takes no number: the label on the one numbered line is the equation\'s', () => {
+  const { map } = prepared(String.raw`\begin{align}
+y &= a + b \label{eq:one}\\
+  &= c \notag
+\end{align}
+\begin{align}
+y &= a \nonumber\\
+  &= c \label{eq:second}
+\end{align}
+\begin{align}
+y &= a \label{eq:silent} \notag\\
+  &= c
+\end{align}
+\begin{align}
+a &= b \label{eq:first}\\
+c &= d \\
+e &= f \notag
+\end{align}
+\begin{equation}\label{eq:none}
+a \nonumber
+\end{equation}
+`);
+  const got = Object.fromEntries(Object.entries(map.labels).map(([name, l]) => [name, l.why ?? l.id]));
+  assert.deepEqual(got, { 'eq:one': 'eq-one', 'eq:second': 'eq-second', 'eq:silent': 'unnumbered', 'eq:first': 'multiline', 'eq:none': 'unnumbered' });
+});
+
+test('a lost reference is placed in the file and line the author wrote it on, not in the joined copy', () => {
+  const root = scratch();
+  put(root, 'src/main.tex', '\\begin{document}\n\\input{chapters/one}\nAfter \\ref{b}.\n\\end{document}\n');
+  put(root, 'src/chapters/one.tex', 'First line.\n\nSee \\ref{a}.\n');
+  ok(tool(root, 'prepare', 'work', 'src/main.tex'));
+  const report = ok(tool(root, 'finish', '--map', 'work/crossrefs.json', put(root, 'work/01.qmd', 'Nothing.\n')));
+  assert.match(report, /^- `a` in chapters\/one\.tex, line 3\. /m);
+  assert.match(report, /^- `b` in main\.tex, line 3\. /m);
+});
+
 test('ids are unique, carry the Quarto prefix of the target and not of the old name, and a second label is the same target', () => {
   const { map } = prepared(String.raw`\section{One}\label{a_b}\label{also}
 \begin{figure}\includegraphics{s.png}\caption{c}\label{tab:a_b}\end{figure}
@@ -218,7 +254,7 @@ a &= b
 \\end{align}$$ See ${map.refs[0].marker} and ${map.refs[1].marker}.
 `);
   ok(tool(root, 'finish', '--map', 'work/crossrefs.json', qmd));
-  assert.equal(get(qmd), `::: {#fig-two}
+  assert.equal(get(qmd), `::: {#fig-two fig-scap="S"}
 ![image](s.png) ![image](t.png)
 
 Two squares

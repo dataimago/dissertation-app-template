@@ -72,7 +72,7 @@ function argument(text, from) {
   return close < 0 ? null : { open, close };
 }
 
-function mark(source, state) {
+function mark(source, state, where) {
   const seen = visible(source);
   const body = seen.indexOf('\\begin{document}');
   const edits = [];
@@ -80,7 +80,6 @@ function mark(source, state) {
   const footnotes = [];
   let heading = null;
   const insert = (at, text) => edits.push({ at, end: at, text });
-  const line = (at) => source.slice(0, at).split('\n').length;
 
   const give = (name, target) => {
     if (state.labels[name]?.id) return;
@@ -102,11 +101,21 @@ function mark(source, state) {
 
   const finishEnvironment = (frame, end) => {
     if (EQUATIONS.has(frame.base)) {
-      const inner = seen.slice(frame.start, end).replace(/\\begin\{(split|aligned|gathered|cases|array|[pb]?matrix)\}[\s\S]*?\\end\{\1\}/g, '');
-      const lines = !['equation', 'multline'].includes(frame.base) && /\\\\/.test(inner.replace(/\\\\\s*$/, ''));
-      for (const name of frame.labels) {
-        if (frame.starred || /\\(nonumber|notag)\b/.test(inner)) give(name, { why: 'unnumbered' });
-        else if (lines) give(name, { why: 'multiline' });
+      // rows of the display itself, not of a split or a matrix inside it
+      const inner = seen.slice(frame.start, end)
+        .replace(/\\begin\{(split|aligned|gathered|cases|array|[pb]?matrix)\}[\s\S]*?\\end\{\1\}/g, (all) => all.replace(/[^\n]/g, ' '));
+      const single = ['equation', 'multline'].includes(frame.base);
+      const rows = [];
+      let from = 0;
+      for (const piece of single ? [inner] : inner.split('\\\\')) {
+        rows.push({ from, to: from + piece.length, empty: !piece.trim(), numbered: !frame.starred && !/\\(nonumber|notag)(?![A-Za-z])/.test(piece) });
+        from += piece.length + 2;
+      }
+      const numbered = rows.filter((r) => r.numbered && !r.empty).length;
+      for (const { name, at } of frame.labels) {
+        const row = rows.find((r) => at - frame.start <= r.to) ?? rows.at(-1);
+        if (!row.numbered) give(name, { why: 'unnumbered' });
+        else if (numbered > 1) give(name, { why: 'multiline' });
         else target(frame, 'eq', name, frame.start);
       }
     } else if (frame.float) {
@@ -154,7 +163,7 @@ function mark(source, state) {
       edits.push({ at, end: at + all.length, text: '' });
       const frame = [...stack].reverse().find((f) => !ARRANGING.has(f.name));
       if (footnotes.some((f) => f.open < at && at < f.close)) give(label, { why: 'other' });
-      else if (frame && EQUATIONS.has(frame.base)) frame.labels.push(label);
+      else if (frame && EQUATIONS.has(frame.base)) frame.labels.push({ name: label, at });
       else if (frame?.float) frame.pending.push({ name: label, at });
       else if (frame) give(label, { why: 'other' });
       // A heading's own label: in its title, or with nothing printed between.
@@ -168,11 +177,11 @@ function mark(source, state) {
       const marker = `zzref${(state.count += 1)}zz`;
       const used = ref.toLowerCase() === 'crefrange' || second === undefined ? all : all.slice(0, all.indexOf('}') + 1);
       edits.push({ at, end: at + used.length, text: `${marker}{}` });
-      state.refs.push({ marker, command: ref, labels: names, file: state.file, line: line(at) });
+      state.refs.push({ marker, command: ref, labels: names, ...where(at) });
     } else if (linked !== undefined && !linked.includes('#')) {
       const marker = `zzref${(state.count += 1)}zz`;
       edits.push({ at, end: at + all.length, text: `\\href{\\#${marker}}` });
-      state.refs.push({ marker, command: 'hyperref', labels: [linked.trim()], file: state.file, line: line(at) });
+      state.refs.push({ marker, command: 'hyperref', labels: [linked.trim()], ...where(at) });
     }
   }
   while (stack.length) finishEnvironment(stack.pop(), seen.length);
@@ -181,12 +190,14 @@ function mark(source, state) {
     .reduce((out, e) => out.slice(0, e.at) + e.text + out.slice(e.end), source);
 }
 
-// \input and \include, followed within the main file's folder.
-function inlined(path, top, state, open = new Set()) {
+// \input and \include, followed within the main file's folder. The text comes
+// back in pieces, each with the file and line it was written on.
+function inlined(path, file, top, state, open = new Set()) {
   const text = readFileSync(path, 'utf8');
   const seen = visible(text);
-  let out = '';
+  const pieces = [];
   let done = 0;
+  const own = (from, to) => pieces.push({ text: text.slice(from, to), file, line: text.slice(0, from).split('\n').length });
   for (const m of seen.matchAll(/\\(input|include)\s*\{([^}#\\]+)\}/g)) {
     const name = m[2].trim();
     const found = [name, `${name}.tex`].map((n) => resolve(top, n)).find((p) => p.startsWith(top + sep) && /\.(tex|rnw)$/i.test(p) && existsSync(p));
@@ -194,22 +205,38 @@ function inlined(path, top, state, open = new Set()) {
       if (!found) state.missing.push(name);
       continue;
     }
-    out += text.slice(done, m.index) + inlined(found, top, state, new Set([...open, found]));
+    own(done, m.index);
+    pieces.push(...inlined(found, found.slice(top.length + 1), top, state, new Set([...open, found])));
     done = m.index + m[0].length;
   }
-  return out + text.slice(done);
+  own(done, text.length);
+  return pieces;
+}
+
+// Where a place in the joined text stands in the author's files.
+function locator(pieces) {
+  return (at) => {
+    let start = 0;
+    for (const piece of pieces) {
+      if (at < start + piece.text.length) {
+        return { file: piece.file, line: piece.line + piece.text.slice(0, at - start).split('\n').length - 1 };
+      }
+      start += piece.text.length;
+    }
+    return { file: pieces.at(-1).file, line: pieces.at(-1).line };
+  };
 }
 
 function prepare(folder, sources) {
-  const state = { labels: {}, refs: [], missing: [], ids: new Set(), count: 0, file: '' };
+  const state = { labels: {}, refs: [], missing: [], ids: new Set(), count: 0 };
   const twice = sources.map((s) => basename(s)).find((name, i, all) => all.indexOf(name) !== i);
   if (twice) fail(`two of the sources are called ${twice}, and the copies would overwrite each other; prepare them under different names.`);
   mkdirSync(folder, { recursive: true });
   for (const source of sources) {
-    state.file = basename(source);
-    const out = join(folder, state.file);
+    const out = join(folder, basename(source));
     if (resolve(out) === resolve(source)) fail(`${folder} is where the source is; give an empty scratch folder.`);
-    writeFileSync(out, mark(inlined(resolve(source), dirname(resolve(source)), state), state));
+    const pieces = inlined(resolve(source), basename(source), dirname(resolve(source)), state);
+    writeFileSync(out, mark(pieces.map((p) => p.text).join(''), state, locator(pieces)));
   }
   const { labels, refs, missing } = state;
   writeFileSync(join(folder, 'crossrefs.json'), `${JSON.stringify({ labels, refs, missing }, null, 2)}\n`);
@@ -244,12 +271,13 @@ function place(text, { id, kind, marker }) {
       return lines.join('\n');
     }
     // pandoc's other form: a figure block holding a caption block
-    const block = /^(:{3,}) figure\n([\s\S]*?)\n:{3,} (?:caption|\{\.caption[^}]*\})\n([\s\S]*?)\n:{3,}\n\1$/gm;
+    const block = /^(:{3,}) figure\n([\s\S]*?)\n:{3,} (?:caption|\{\.caption([^}]*)\})\n([\s\S]*?)\n:{3,}\n\1$/gm;
     let placed = false;
-    const out = text.replace(block, (all, fence, content, caption) => {
+    const out = text.replace(block, (all, fence, content, attributes, caption) => {
       if (!caption.includes(marker)) return all;
       placed = true;
-      return `${fence} {#${id}}\n${content}\n${strip(caption, marker)}\n${fence}`;
+      const short = /short-caption=("(?:\\.|[^"\\])*")/.exec(attributes ?? '');
+      return `${fence} {#${id}${short ? ` fig-scap=${short[1]}` : ''}}\n${content}\n${strip(caption, marker)}\n${fence}`;
     });
     return placed ? out : null;
   }
