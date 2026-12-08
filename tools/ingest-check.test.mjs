@@ -705,7 +705,7 @@ test('both manuals list every write the skills make under raw/, and when, in the
   const agents = writesList('AGENTS.md');
   assert.equal(writesList('KNOWLEDGE.md'), agents, 'AGENTS.md and KNOWLEDGE.md list the writes differently');
   for (const needle of [
-    'moves each file out of `raw/inbox/`', // the sort
+    'moves each file it can place out of `raw/inbox/`', // the sort
     '`raw/MANIFEST.md`', '`raw/inventory/corpus-inventory.yaml`', '`raw/inventory/package-proposals.md`', '`raw/inventory/stand-alone/`', // its records
     'writes `raw/inventory/version-1.0-files.txt`', 'only after the author has seen the list and said yes', '`home: referenced`', // the record, and when
     'added to `raw/manuscript/` after version 1.0 was recorded out to the folder it belongs in', // a late file out
@@ -1065,4 +1065,67 @@ test('both manuals say the proposals record is not written when the tool lists n
   const bullet = flatDoc('KNOWLEDGE.md').split('- **Ingest (`/ingest`)**')[1].split('- **Import manuscript')[0];
   assert.doesNotMatch(bullet, /If you have an R package/);
   assert.ok(bullet.includes('When `node tools/ingest-sources.mjs` lists a file under `package:` or `generated:`'), 'the workflow does not give the condition');
+});
+
+// ── wi-20261207-ingest-leftover-by-path-and-soft-spots ──────────────────────
+// More places where the manual made a session running /ingest guess.
+
+test("a data file's page holds its name and header, in the skill and in raw/README.md", () => {
+  const RULE = 'A data file gets a `wiki/sources/` page that holds only its name and what its header row says: its contents are never summarized.';
+  for (const doc of ['.claude/skills/ingest/SKILL.md', 'raw/README.md']) assert.ok(flatDoc(doc).includes(RULE), `${doc} does not state the rule`);
+  const row = read('raw/README.md').split('\n').find((l) => l.startsWith('| `data/` |'));
+  assert.doesNotMatch(row, /never summarized in `wiki\/`/);
+});
+
+test('write 1 says what stays in the inbox, in AGENTS.md and KNOWLEDGE.md', () => {
+  const RULE = '`/ingest` moves each file it can place out of `raw/inbox/` into its category, on each run (creating a category folder an older repository lacks); a build byproduct, a file too large for git and a file waiting for the author\'s answer stay there.';
+  for (const manual of ['AGENTS.md', 'KNOWLEDGE.md']) {
+    assert.ok(writesList(manual).includes(RULE), `${manual}'s first write reads as every file leaving the inbox`);
+  }
+});
+
+test('the report begins with the visibility sentence, and nothing else claims first place', () => {
+  const step6 = skillPart('## 6. The report', '## 7. Hand-off');
+  assert.doesNotMatch(step6, /say so first/);
+  assert.ok(step6.includes('If private material is set aside, the report\'s first sentence is the visibility sentence of step 1 and its second says that private material was set aside; the scene follows them.'), 'step 6 does not say which sentence comes first');
+});
+
+test('all four visibility results are sentences to write, marked alike', () => {
+  const list = skillPart('The sentences:', '## 2. Inventory');
+  for (const [result, sentence] of [
+    ['`PUBLIC`', '**this repository is public: make it private before you push**'],
+    ['`INTERNAL`', '**this repository is visible to everyone in your organization: make it private before you push**'],
+    ['The check failed or gave anything else', '**check that this repository is private before you push**'],
+    ['`PRIVATE`', '**the set-aside files stay out of git and this repository is private, so its visibility needs no change**'],
+  ]) assert.ok(list.includes(`- ${result}: ${sentence}`), `${result} has no sentence marked like the others`);
+});
+
+test("a spec still holding the template's prompt is no interview answer, in the skill and in KNOWLEDGE.md", () => {
+  const RULE = 'A field of `dataimago-spec.yaml` still holding the template\'s prompt or placeholder (such as "What is the central question your dissertation answers?" or "Your University") is unset, not an interview answer: nothing is taken from it.';
+  for (const doc of ['.claude/skills/ingest/SKILL.md', 'KNOWLEDGE.md']) assert.ok(flatDoc(doc).includes(RULE), `${doc} does not state the rule`);
+  assert.ok(skillPart('## 4. Synthesis', '## 5.').includes(RULE), 'the overview step does not state it');
+});
+
+test('each missing value or kind of claim is a gap of its own', () => {
+  const step2 = skillPart('## 2. Inventory', '## 3. Sources pages');
+  assert.ok(step2.includes('One entry never covers two gaps: a value you cannot cite has its own (the degree and the year are two entries), and so has a kind of claim above of which you can name no value at all (no bibliography, say).'), 'step 2 does not say how gaps are counted');
+});
+
+test('each report names its sources, and the ingest report names none that needs an accepted proposal', () => {
+  const step6 = skillPart('## 6. The report', '## 7. Hand-off');
+  assert.ok(step6.includes('Its `type:` is `analysis` and its `sources:` names the two records it is written from, `raw/MANIFEST.md` and `raw/inventory/corpus-inventory.yaml`, and no other path'), 'step 6 does not give the report its sources');
+  const imported = flatDoc('.claude/skills/import-manuscript/SKILL.md');
+  assert.ok(imported.includes('Its `type:` is `analysis` and its `sources:` names the files under `raw/manuscript/` you converted from; where the dissertation stays in the referenced repository, `raw/inventory/corpus-inventory.yaml`.'), '/import-manuscript does not give its report sources');
+  // the reason for "no other path": the check refuses a seeded page resting on the package with no accepted row
+  const page = (sources) => `---\ntitle: Ingest report\ntype: analysis\nsources: [${sources}]\ncurated: false\ngenerator: dissertation-app-template/ingest\n---\n\nInvented.\n`;
+  const records = 'raw/MANIFEST.md, raw/inventory/corpus-inventory.yaml';
+  for (const [sources, status] of [[records, 0], [`${records}, packages/r-packages/janepkg/DESCRIPTION`, 1]]) {
+    const root = repo({ 'wiki/analyses/ingest-report.md': page(sources) });
+    try { assert.equal(check(root).status, status, check(root).out); } finally { rmSync(root, { recursive: true, force: true }); }
+  }
+});
+
+test('index.md and log.md are seeded pages like the others, in the skill and in KNOWLEDGE.md', () => {
+  const RULE = 'In every other respect they are seeded pages like any other: `curated: false` and `generator: dissertation-app-template/ingest`.';
+  for (const doc of ['.claude/skills/ingest/SKILL.md', 'KNOWLEDGE.md']) assert.ok(flatDoc(doc).includes(RULE), `${doc} does not state the rule`);
 });
