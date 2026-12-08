@@ -200,13 +200,28 @@ function mark(source, state, where) {
 const ROOTS = () => [process.cwd(), join(dirname(fileURLToPath(import.meta.url)), '..')].map((root) => realpathSync(root));
 const under = (real, ...folder) => ROOTS().some((root) => `${real}${sep}`.startsWith(join(root, ...folder) + sep));
 
+// Any raw/private/, this repository's or another's (a referenced one has its
+// own). Either case of letters: some disks read Raw/Private as the same folder.
+const isPrivate = (path) => /(^|[\\/])raw[\\/]private([\\/]|$)/i.test(path);
+
 // A file to read as source: itself, not a link to another, and not private.
 // `top` also rules out a linked folder between it and the file.
 function mayRead(path, top = dirname(path)) {
   if (!existsSync(path) || !lstatSync(path).isFile()) return false;
   const real = realpathSync(path);
-  return real === join(realpathSync(top), relative(top, path)) && !under(real, 'raw', 'private');
+  return real === join(realpathSync(top), relative(top, path)) && !isPrivate(path) && !isPrivate(real);
 }
+
+// pandoc follows these on its own: one that names a private file is taken out.
+const withoutPrivate = (text, state) => text.replace(
+  /\\(?:subfile|subfileinclude|usepackage|RequirePackage|(?:sub)?import\*?)\s*(?:\[[^\]]*\]\s*)?(?:\{[^{}]*\}\s*?)+/g,
+  (all) => {
+    const named = [...all.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]).join('/').split(',');
+    if (!named.some((name) => isPrivate(name.trim()))) return all;
+    state.missing.push(named.find((name) => isPrivate(name.trim())).trim());
+    return '';
+  },
+);
 
 // \input and \include, followed within the main file's folder. The text comes
 // back in pieces, each with the file and line it was written on.
@@ -215,7 +230,7 @@ function inlined(path, file, top, state, open = new Set()) {
   const seen = visible(text);
   const pieces = [];
   let done = 0;
-  const own = (from, to) => pieces.push({ text: text.slice(from, to), file, line: text.slice(0, from).split('\n').length });
+  const own = (from, to) => pieces.push({ text: withoutPrivate(text.slice(from, to), state), file, line: text.slice(0, from).split('\n').length });
   for (const m of seen.matchAll(/\\(?:input|include)(?![A-Za-z])\s*(?:\{([^}#]*)\}|([^\s{}\\#%]+))/g)) {
     const name = (m[1] ?? m[2]).trim();
     const found = [name, `${name}.tex`].map((n) => resolve(top, n))
@@ -517,6 +532,8 @@ if (mode === 'prepare' && args.length > 1) {
   const files = mapPath ? args.slice(2) : args;
   if (!files.length) fail('finish: name the converted files.');
   files.forEach(outsideRaw);
+  const hidden = files.find((file) => isPrivate(resolve(file)) || (existsSync(file) && isPrivate(realpathSync(file))));
+  if (hidden) fail(`${hidden} is not read: it is under raw/private/.`);
   finish(mapPath, files);
 } else {
   fail('usage: node tools/crossrefs.mjs prepare <folder> <source.tex> ... | finish [--map <folder>/crossrefs.json] <file> ...');

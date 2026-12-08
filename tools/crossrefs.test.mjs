@@ -448,3 +448,35 @@ test('AGENTS.md draws the line the LOCKED.md sentence draws, and lists the tool'
 test("the skill has the import report say that a figure's short caption may be lost", () => {
   assert.ok(flat(SKILL).includes("Say there too, in one line, that a figure's short caption (`\\caption[…]`) may be lost in the conversion, and that the author should check the figure captions."));
 });
+
+test("raw/private/ is refused wherever it is: a referenced repository's too", () => {
+  const root = scratch();
+  const other = scratch(); // the referenced repository, neither this one nor the folder the command runs in
+  put(other, 'raw/private/secret.tex', 'SYNTHETIC-SECRET\n');
+  put(other, 'main.tex', 'A.\n\\input{raw/private/secret}\n\\include{raw/private/secret}\n\\input raw/private/secret\nB.\n');
+  ok(tool(root, 'prepare', 'work', join(other, 'main.tex')));
+  const marked = get(join(root, 'work/main.tex'));
+  assert.ok(!marked.includes('SYNTHETIC-SECRET'), 'private text was copied');
+  assert.ok(!/\\(input|include)/.test(marked), `pandoc is left a file to read:\n${marked}`);
+
+  // pandoc follows these itself, so none that names a private file stays in the copy
+  put(other, 'second.tex', '\\usepackage[x]{amsmath,raw/private/secret}\nA \\subfile{raw/private/secret} B \\subimport{raw/private/}{secret}\n\\usepackage{graphicx}\n');
+  ok(tool(root, 'prepare', 'work2', join(other, 'second.tex')));
+  const second = get(join(root, 'work2/second.tex'));
+  assert.ok(!second.includes('private'), `pandoc is left a private file to read:\n${second}`);
+  assert.ok(second.includes('\\usepackage{graphicx}') && second.includes('A  B'), second);
+
+  const qmd = put(root, 'work/01.qmd', 'Text.\n');
+  const map = put(other, 'raw/private/map.json', '{"labels":{},"refs":[],"missing":["SYNTHETIC-SECRET"]}\n');
+  const chapter = put(other, 'raw/private/chapter.qmd', 'Table 2 SYNTHETIC-SECRET\n');
+  for (const args of [
+    ['prepare', 'refused', join(other, 'raw/private/secret.tex')],
+    ['finish', '--map', map, qmd],
+    ['finish', chapter],
+  ]) {
+    const run = tool(root, ...args);
+    assert.notEqual(run.status, 0, `${args.join(' ')} read a private file`);
+    assert.ok(!run.stdout.includes('SYNTHETIC-SECRET'));
+  }
+  assert.ok(!existsSync(join(root, 'refused/secret.tex')));
+});
