@@ -138,7 +138,8 @@ missing `sources:` makes it a guess.
   `raw/MANIFEST.md` and the containment list in `.dataimago/content.yaml`, and
   the inventory never repeats its name or its columns.
 - If `raw/manuscript/LOCKED.md` exists it governs: the manuscript is authoritative
-  v1.0 — cite it, summarize it, derive from it; never rewrite it.
+  v1.0 — cite it, summarize it, derive from it.
+  The original files of version 1.0, under `raw/manuscript/` or in a referenced repository, are never edited; in the chapters `/import-manuscript` derives from them (the `.qmd` files in the folder on the `chapters:` line of `node tools/book-home.mjs`), an AI assistant does not rewrite or "improve" the text on its own initiative, but a revision the author asks for is made there, written only after they have seen the new wording and said yes, and changes the line `version: "1.0"` at the top of each revised chapter to `version: "1.1"`; where this sentence and `raw/manuscript/LOCKED.md` differ, `LOCKED.md` governs.
 - Never fabricate a citation or a result.
 - Re-runs merge by default: `/ingest` never overwrites a page marked
   `curated: true` or a page with no `generator:` line; `/ingest --bootstrap`

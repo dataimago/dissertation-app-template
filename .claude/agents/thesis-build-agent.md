@@ -90,5 +90,6 @@ formatting in ways that violate it to make an error go away.
 - Edit the working tree only; never run `git add`, `commit`, `push` or
   `gh pr create`. Show the author the commands.
 - Keep changes surgical; don't restructure the manuscript to dodge a LaTeX error.
-- If `raw/manuscript/LOCKED.md` exists, the derivative chapters are v1.0 of a
-  finished work: fix the build, never rewrite the text.
+- If `raw/manuscript/LOCKED.md` exists, the derivative chapters come from a
+  finished work: fix the build without changing the text; a build fix is not a revision.
+  The original files of version 1.0, under `raw/manuscript/` or in a referenced repository, are never edited; in the chapters `/import-manuscript` derives from them (the `.qmd` files in the folder on the `chapters:` line of `node tools/book-home.mjs`), an AI assistant does not rewrite or "improve" the text on its own initiative, but a revision the author asks for is made there, written only after they have seen the new wording and said yes, and changes the line `version: "1.0"` at the top of each revised chapter to `version: "1.1"`; where this sentence and `raw/manuscript/LOCKED.md` differ, `LOCKED.md` governs.

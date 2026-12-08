@@ -15,6 +15,8 @@ const HOOK_FILES = [
   'src/copy/predates-beta.txt',
   'src/copy/unsupported-book-folder.txt',
   'src/copy/book-home-not-run.txt',
+  'src/copy/locked-chapters.txt',
+  'src/copy/locked-build-fix.txt',
 ];
 
 /**

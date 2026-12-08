@@ -40,6 +40,8 @@ else
 fi
 if [ -f raw/manuscript/LOCKED.md ]; then
   echo "## Manuscript: LOCKED as v1.0 (raw/manuscript/) — extend, never regenerate"
+  echo "   $(cat src/copy/locked-chapters.txt 2>/dev/null)"
+  echo "   $(cat src/copy/locked-build-fix.txt 2>/dev/null)"
   # "Not yet created" only when the book has no chapters/: a false one would send
   # /import-manuscript over a working copy. Nothing is said when no folder is named.
   if [ -n "$book" ]; then
