@@ -333,6 +333,11 @@ One entry never covers two gaps: a value you cannot cite has its own (the
 degree and the year are two entries), and so has a kind of claim above of which
 you can name no value at all (no bibliography, say). Deterministic ordering;
 only `catalogedAt` changes on an identical re-run.
+A file set aside as private gets no claim in
+`raw/inventory/corpus-inventory.yaml`: its record is its `no: private` row in
+`raw/MANIFEST.md` and the containment list in `.dataimago/content.yaml`, and the
+inventory never repeats its name or its columns. In a stand-alone run this holds
+for every file you class `private`.
 
 ## 3. Sources pages
 

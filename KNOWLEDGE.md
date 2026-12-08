@@ -130,7 +130,10 @@ missing `sources:` makes it a guess.
   answers?" or "Your University") is unset, not an interview answer: nothing is
   taken from it.
 - Never open `raw/private/` (the harness is denied from it) and never read a
-  data file beyond its header row.
+  data file beyond its header row. A file set aside as private gets no claim in
+  `raw/inventory/corpus-inventory.yaml`: its record is its `no: private` row in
+  `raw/MANIFEST.md` and the containment list in `.dataimago/content.yaml`, and
+  the inventory never repeats its name or its columns.
 - If `raw/manuscript/LOCKED.md` exists it governs: the manuscript is authoritative
   v1.0 — cite it, summarize it, derive from it; never rewrite it.
 - Never fabricate a citation or a result.

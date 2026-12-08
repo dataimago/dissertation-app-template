@@ -1129,3 +1129,11 @@ test('index.md and log.md are seeded pages like the others, in the skill and in 
   const RULE = 'In every other respect they are seeded pages like any other: `curated: false` and `generator: dissertation-app-template/ingest`.';
   for (const doc of ['.claude/skills/ingest/SKILL.md', 'KNOWLEDGE.md']) assert.ok(flatDoc(doc).includes(RULE), `${doc} does not state the rule`);
 });
+
+test('a file set aside as private gets no claim in the inventory, in the skill, AGENTS.md and KNOWLEDGE.md', () => {
+  const RULE = 'A file set aside as private gets no claim in `raw/inventory/corpus-inventory.yaml`: its record is its `no: private` row in `raw/MANIFEST.md` and the containment list in `.dataimago/content.yaml`, and the inventory never repeats its name or its columns.';
+  for (const doc of ['.claude/skills/ingest/SKILL.md', 'AGENTS.md', 'KNOWLEDGE.md']) assert.ok(flatDoc(doc).includes(RULE), `${doc} does not state the rule`);
+  assert.ok(skillPart('## 2. Inventory', '## 3. Sources pages').includes(RULE), 'the inventory step does not state it');
+  // a stand-alone run's inventory is committed later, so it holds to the same
+  assert.ok(skillPart('## 2. Inventory', '## 3. Sources pages').includes('In a stand-alone run this holds for every file you class `private`.'));
+});
