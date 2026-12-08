@@ -91,5 +91,5 @@ formatting in ways that violate it to make an error go away.
   `gh pr create`. Show the author the commands.
 - Keep changes surgical; don't restructure the manuscript to dodge a LaTeX error.
 - If `raw/manuscript/LOCKED.md` exists, the derivative chapters come from a
-  finished work: fix the build without changing the text.
-  The original files of version 1.0, under `raw/manuscript/` or in a referenced repository, are never edited; in the chapters `/import-manuscript` derives from them, an AI assistant does not rewrite or "improve" the text on its own initiative, but a revision the author asks for is made there and moves each revised chapter's front matter from `version: "1.0"` to `version: "1.1"`; where this and `raw/manuscript/LOCKED.md` differ, `LOCKED.md` governs.
+  finished work: fix the build without changing the text; a build fix is not a revision.
+  The original files of version 1.0, under `raw/manuscript/` or in a referenced repository, are never edited; in the chapters `/import-manuscript` derives from them, an AI assistant does not rewrite or "improve" the text on its own initiative, but a revision the author asks for is made there, written only after they have seen the new wording and said yes, and moves each revised chapter's front matter from `version: "1.0"` to `version: "1.1"`; where this and `raw/manuscript/LOCKED.md` differ, `LOCKED.md` governs.

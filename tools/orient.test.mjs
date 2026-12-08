@@ -77,7 +77,7 @@ test('the command cannot run: the hook says so and names no folder', () => {
 // the template speaks of it. It agrees with the raw/manuscript/LOCKED.md
 // dissertation.ai writes: the originals stay as they are, and a revision the
 // author asks for goes in the derived chapters, which become version 1.1.
-const LOCKED_WORDS = 'The original files of version 1.0, under `raw/manuscript/` or in a referenced repository, are never edited; in the chapters `/import-manuscript` derives from them, an AI assistant does not rewrite or "improve" the text on its own initiative, but a revision the author asks for is made there and moves each revised chapter\'s front matter from `version: "1.0"` to `version: "1.1"`; where this and `raw/manuscript/LOCKED.md` differ, `LOCKED.md` governs.';
+const LOCKED_WORDS = 'The original files of version 1.0, under `raw/manuscript/` or in a referenced repository, are never edited; in the chapters `/import-manuscript` derives from them, an AI assistant does not rewrite or "improve" the text on its own initiative, but a revision the author asks for is made there, written only after they have seen the new wording and said yes, and moves each revised chapter\'s front matter from `version: "1.0"` to `version: "1.1"`; where this and `raw/manuscript/LOCKED.md` differ, `LOCKED.md` governs.';
 
 const SPEAKS_OF_THE_LOCK = [
   'AGENTS.md',
@@ -107,4 +107,16 @@ test('a locked manuscript: the hook says what the lock means for the chapters', 
 test('no locked manuscript: the hook says nothing about a lock', () => {
   const out = orient(row('no R package: thesis/ here'), { locked: false });
   assert.equal(lineOf(out, 'are never edited'), '');
+});
+
+// Review round 1: a build repair is not a revision (it moves no version line),
+// and the manual's closing line does not forbid the revision it just allowed.
+test('the build skill and its agent: a build fix is not a revision', () => {
+  for (const file of ['.claude/skills/thesis-build/SKILL.md', '.claude/agents/thesis-build-agent.md']) {
+    assert.ok(flat(file).includes('fix the build without changing the text; a build fix is not a revision.'), file);
+  }
+});
+
+test('AGENTS.md forbids replacing the work only on the assistant\'s own initiative', () => {
+  assert.ok(flat('AGENTS.md').includes('this one also forbids replacing the work on your own initiative.)'));
 });

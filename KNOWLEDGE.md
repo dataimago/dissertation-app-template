@@ -139,7 +139,7 @@ missing `sources:` makes it a guess.
   the inventory never repeats its name or its columns.
 - If `raw/manuscript/LOCKED.md` exists it governs: the manuscript is authoritative
   v1.0 — cite it, summarize it, derive from it.
-  The original files of version 1.0, under `raw/manuscript/` or in a referenced repository, are never edited; in the chapters `/import-manuscript` derives from them, an AI assistant does not rewrite or "improve" the text on its own initiative, but a revision the author asks for is made there and moves each revised chapter's front matter from `version: "1.0"` to `version: "1.1"`; where this and `raw/manuscript/LOCKED.md` differ, `LOCKED.md` governs.
+  The original files of version 1.0, under `raw/manuscript/` or in a referenced repository, are never edited; in the chapters `/import-manuscript` derives from them, an AI assistant does not rewrite or "improve" the text on its own initiative, but a revision the author asks for is made there, written only after they have seen the new wording and said yes, and moves each revised chapter's front matter from `version: "1.0"` to `version: "1.1"`; where this and `raw/manuscript/LOCKED.md` differ, `LOCKED.md` governs.
 - Never fabricate a citation or a result.
 - Re-runs merge by default: `/ingest` never overwrites a page marked
   `curated: true` or a page with no `generator:` line; `/ingest --bootstrap`
