@@ -72,3 +72,39 @@ test('the command cannot run: the hook says so and names no folder', () => {
     rmSync(bin, { recursive: true, force: true });
   }
 });
+
+// What a lock means for the chapters, said once and in the same words wherever
+// the template speaks of it. It agrees with the raw/manuscript/LOCKED.md
+// dissertation.ai writes: the originals stay as they are, and a revision the
+// author asks for goes in the derived chapters, which become version 1.1.
+const LOCKED_WORDS = 'The original files of version 1.0, under `raw/manuscript/` or in a referenced repository, are never edited; in the chapters `/import-manuscript` derives from them, an AI assistant does not rewrite or "improve" the text on its own initiative, but a revision the author asks for is made there and moves each revised chapter\'s front matter from `version: "1.0"` to `version: "1.1"`; where this and `raw/manuscript/LOCKED.md` differ, `LOCKED.md` governs.';
+
+const SPEAKS_OF_THE_LOCK = [
+  'AGENTS.md',
+  'KNOWLEDGE.md',
+  'README.md',
+  'raw/README.md',
+  '.claude/skills/thesis-build/SKILL.md',
+  '.claude/agents/thesis-build-agent.md',
+  '.claude/agents/literature-synthesizer.md',
+];
+
+const flat = (f) => readFileSync(join(REPO, f), 'utf8').replace(/\s+/g, ' ');
+
+for (const file of SPEAKS_OF_THE_LOCK) {
+  test(`${file} says what a lock means for the chapters`, () => {
+    assert.ok(flat(file).includes(LOCKED_WORDS), `${file} does not say: ${LOCKED_WORDS}`);
+    // the words it replaced, which refused the revision the lock invites
+    assert.doesNotMatch(flat(file), /never rewrite the text|or "improve" it\b/, file);
+  });
+}
+
+test('a locked manuscript: the hook says what the lock means for the chapters', () => {
+  const out = orient(row('no R package: thesis/ here'), { dirs: ['thesis/chapters'] });
+  assert.equal(lineOf(out, 'are never edited').trim(), LOCKED_WORDS);
+});
+
+test('no locked manuscript: the hook says nothing about a lock', () => {
+  const out = orient(row('no R package: thesis/ here'), { locked: false });
+  assert.equal(lineOf(out, 'are never edited'), '');
+});
