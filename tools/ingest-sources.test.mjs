@@ -725,3 +725,16 @@ test('the report section is there on every run, and a none line writes no propos
     'the proposals of an earlier run, if that file is already there',
   ]) assert.ok(step6.includes(needle), `step 6 does not say: ${needle}`);
 });
+
+// ── wi-20261207-ingest-leftover-by-path-and-soft-spots ──────────────────────
+
+test('a none line already carries its label, so the report puts no second one above it', () => {
+  // both kinds of none line begin with the label the report would put above them
+  withRoot(repo(SPECS.none), (root) => {
+    for (const line of lines(sources(root).out)) assert.match(line, /^(package|generated): none/);
+  });
+  const skill = read('.claude/skills/ingest/SKILL.md').replace(/\s+/g, ' ');
+  const step6 = skill.slice(skill.indexOf('## 6.'), skill.indexOf('## 7.'));
+  assert.doesNotMatch(step6, /under each of the two, each file it listed, or its `none` line as printed/);
+  assert.ok(step6.includes('for each of the two, either the label `package:` or `generated:` with each file it listed under it, or its `none` line as printed, which begins with that label already: write no second label above it'), 'step 6 does not say how a none line is set down');
+});

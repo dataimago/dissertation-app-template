@@ -39,7 +39,7 @@ again whenever you add material.
 | `style/` | Exemplar dissertations or papers whose structure, voice, or formatting you want to emulate. |
 | `background/` | Reports, talks (as PDF), blog posts, course readings, methodological references that shape your thinking but aren't cited. |
 | `thesis-formatting/` | Your institution's formatting guidelines, and a class or style file (`.cls`, `.sty`) that is not part of a finished dissertation. The guidelines are used to adapt the `house` profile when `classFile.type` is `generated`: `/thesis-format` turns it into a profile for the house thesis class that you check against the guide, and `thesis.profile` in the book's `_quarto.yml` makes your PDF follow it. |
-| `data/` | Data files. They are **listed and characterised from their headers only** — never opened further, never summarized in `wiki/`. |
+| `data/` | Data files. They are **listed and characterised from their headers only**, never opened further. A data file gets a `wiki/sources/` page that holds only its name and what its header row says: its contents are never summarized. |
 | `private/` | Anything with names, addresses, identifiers, or that you flag. **Gitignored; the AI is denied from reading it.** If `/ingest` put anything here, check this repository's visibility before you push; if it does not say "Private", make it private. |
 | `MANIFEST.md` | What you brought, where each item went, what was set aside and why. Written by `/ingest`. |
 | `inventory/` | `corpus-inventory.yaml` — every claim `/ingest` made about your material, each with its evidence and a confidence, and the list of gaps (what is missing and why it matters). With a finished dissertation, also `version-1.0-files.txt`: the names of the files that are version 1.0. |

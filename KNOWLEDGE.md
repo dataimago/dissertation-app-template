@@ -97,14 +97,20 @@ kebab-case filenames; no orphans.
 
 `wiki/index.md` and `wiki/log.md` are the wiki's own catalog and history and
 rest on no source: their `type:` is `index` and `log`, and neither has a
-`sources:` line. `sources:` is what makes provenance machine-checkable: on any
-other page, a missing `sources:` makes it a guess.
+`sources:` line. In every other respect they are seeded pages like any other:
+`curated: false` and `generator: dissertation-app-template/ingest`. Those two
+lines never make `wiki/log.md` one to overwrite: on every run, `--bootstrap`
+included, an entry is added at its top and the entries already there stay as
+written.
+
+`sources:` is what makes provenance machine-checkable: on any other page, a
+missing `sources:` makes it a guess.
 
 ## Rules
 
 - You own `wiki/`; you never modify `raw/`. The skills make these writes under `raw/`, each only when it says, and no others:
 
-  1. `/ingest` moves each file out of `raw/inbox/` into its category, on each run (creating a category folder an older repository lacks). It never edits a file's contents.
+  1. `/ingest` moves each file it can place out of `raw/inbox/` into its category, on each run (creating a category folder an older repository lacks); a build byproduct, a file too large for git and a file waiting for the author's answer stay there. It never edits a file's contents.
   2. `/ingest` keeps its own records, which are not the author's files, on each run: `raw/MANIFEST.md`, `raw/inventory/corpus-inventory.yaml` and `raw/inventory/package-proposals.md` (each proposal from the R package and the author's answer to it; not written when `node tools/ingest-sources.mjs` lists no file under `package:` or `generated:`, and one from an earlier run is then left as it is); and it moves an earlier stand-alone run's three files, unedited, to `raw/inventory/stand-alone/`.
   3. `/ingest` writes `raw/inventory/version-1.0-files.txt`, the record of version 1.0, once: when it has filed a finished dissertation in `raw/manuscript/`, or with no file lines when `node tools/book-home.mjs` prints `home: referenced`. In a repository set up before that record existed, it writes it only after the author has seen the list and said yes.
   4. After the author's yes, `/ingest` moves a file that was added to `raw/manuscript/` after version 1.0 was recorded out to the folder it belongs in.
@@ -122,14 +128,21 @@ other page, a missing `sources:` makes it a guess.
   never your argument, findings or contribution. What you answered at the
   interview (the working title, the research question) may be cited as
   `dataimago-spec.yaml`: it is your word, not evidence about your sources.
+  A field of `dataimago-spec.yaml` still holding the template's prompt or
+  placeholder (such as "What is the central question your dissertation
+  answers?" or "Your University") is unset, not an interview answer: nothing is
+  taken from it.
 - Never open `raw/private/` (the harness is denied from it) and never read a
-  data file beyond its header row.
+  data file beyond its header row. A file set aside as private gets no claim in
+  `raw/inventory/corpus-inventory.yaml`: its record is its `no: private` row in
+  `raw/MANIFEST.md` and the containment list in `.dataimago/content.yaml`, and
+  the inventory never repeats its name or its columns.
 - If `raw/manuscript/LOCKED.md` exists it governs: the manuscript is authoritative
   v1.0 — cite it, summarize it, derive from it; never rewrite it.
 - Never fabricate a citation or a result.
 - Re-runs merge by default: `/ingest` never overwrites a page marked
   `curated: true` or a page with no `generator:` line; `/ingest --bootstrap`
-  overwrites seeded pages too. Either way it never writes under
+  overwrites seeded pages too, `wiki/log.md` excepted. Either way it never writes under
   `wiki/generated/` and never edits a page whose `generator:` is not its own
   (`dissertation-app-template/ingest`); `npm run ingest:check` says so if one
   was changed. This is a rule of this manual, not a field of

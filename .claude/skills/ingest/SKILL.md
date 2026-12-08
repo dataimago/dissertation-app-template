@@ -16,7 +16,7 @@ Whether a finished dissertation was imported is said by the lock,
 `dataimago-spec.yaml`, for the author's interview answers (step 4, step 5)
 and the referenced repository's address (`source.referencedRepo`). The re-run mode is **not** a spec field: it is the rule in
 `KNOWLEDGE.md` (merge by default; `/ingest --bootstrap` to overwrite seeded
-pages). An R-package repo whose spec carries `vertical.rpkg.knowledge.wikiMode`
+pages, `wiki/log.md` excepted). An R-package repo whose spec carries `vertical.rpkg.knowledge.wikiMode`
 is honoured; a dissertation spec never gains that field.
 
 Never modify a file's contents under `raw/`. Never open `raw/private/`. Never
@@ -45,7 +45,7 @@ into `raw/inbox/` together, and `/ingest` runs in full, reusing them (step 0).
   re-run. Merge by default: never overwrite a page marked `curated: true`,
   never a page with no `generator:` line. Invoked as `/ingest --bootstrap`,
   overwrite seeded pages (those whose `generator:` is
-  `dissertation-app-template/ingest`) too.
+  `dissertation-app-template/ingest`) too, `wiki/log.md` excepted (step 4).
 - Run `node tools/ingest-sources.mjs`: it names what you read beyond `raw/`
   (step 3, "From the R package and the generator's pages"). Under `package:`,
   the files of the author's R package: the one `node tools/book-home.mjs`
@@ -315,8 +315,9 @@ and the report has no such sentence. The sentences:
   private before you push** (the label beside its name on GitHub; if it is not
   "Private", change it in Settings → General → Danger Zone → Change
   visibility).
-- `PRIVATE`: the set-aside files stay out of git and the repository is
-  private, so its visibility needs no change.
+- `PRIVATE`: **the set-aside files stay out of git and this repository is
+  private, so its visibility needs no change** (it is a sentence to write like
+  the other three, and no warning).
 
 ## 2. Inventory
 
@@ -328,7 +329,15 @@ entry counts), analysis (entry points, dependencies), data (assets, columns,
 `piiRisk`), related work — each as `{value, confidence: high|medium|low,
 evidence: [{path, line?}]}`. **Evidence or silence**: a value you cannot cite
 becomes an entry in `gaps[]` (`{what, whyItMatters, howToSupply}`) instead.
-Deterministic ordering; only `catalogedAt` changes on an identical re-run.
+One entry never covers two gaps: a value you cannot cite has its own (the
+degree and the year are two entries), and so has a kind of claim above of which
+you can name no value at all (no bibliography, say). Deterministic ordering;
+only `catalogedAt` changes on an identical re-run.
+A file set aside as private gets no claim in
+`raw/inventory/corpus-inventory.yaml`: its record is its `no: private` row in
+`raw/MANIFEST.md` and the containment list in `.dataimago/content.yaml`, and the
+inventory never repeats its name or its columns. In a stand-alone run this holds
+for every file you class `private`.
 
 ## 3. Sources pages
 
@@ -341,7 +350,8 @@ relates to the project. A draft's page says what it is and how far along (a
 prospectus, an outline, a chapter draft), its argument, and what it cites; it
 is the author's own text, so summarize it and never rewrite it. A `.bib` file gets **one** page listing its entries
 (count, year range, the ten most-cited-looking), not one page per entry. A
-data file gets a page from its name and header only. Delegate long sources to
+data file gets a `wiki/sources/` page that holds only its name and what its
+header row says: its contents are never summarized. Delegate long sources to
 the `literature-synthesizer` agent, several in parallel. A page that already
 exists and is protected (see step 0) is left alone; update its `sources:` only
 if the path moved.
@@ -408,6 +418,11 @@ this: you never run them, before or after a yes.
 
 ## 4. Synthesis
 
+A field of `dataimago-spec.yaml` still holding the template's prompt or
+placeholder (such as "What is the central question your dissertation answers?"
+or "Your University") is unset, not an interview answer: nothing is taken from
+it.
+
 From the sources pages and the author's interview answers in
 `dataimago-spec.yaml`, seed or update: `wiki/overview.md` (the project in one
 page — for an imported dissertation, from its abstract; its `sources:` names
@@ -424,7 +439,11 @@ naming this ingest) and an entry in `wiki/log.md` for this run (the log is
 newest first: each entry is added at the top, and no entry is ever changed or removed).
 `wiki/index.md` and `wiki/log.md` are the wiki's own catalog and history and
 rest on no source: their `type:` is `index` and `log`, and neither has a
-`sources:` line.
+`sources:` line. In every other respect they are seeded pages like any other:
+`curated: false` and `generator: dissertation-app-template/ingest`. Those two
+lines never make `wiki/log.md` one to overwrite: on every run, `--bootstrap`
+included, an entry is added at its top and the entries already there stay as
+written.
 
 ## 5. Propose refinements to the spec (imported dissertation only)
 
@@ -465,16 +484,26 @@ unless the manuscript has changed.
 Write `wiki/analyses/ingest-report.md` **for the author, not for the machine**.
 On a re-run, rewrite the report whole, for the state the repository is in now
 (what this run found, did and still needs); the history of runs is
-`wiki/log.md`. Lead with the scene — what you found in their folder in plain terms, what you
+`wiki/log.md`. Its `type:` is `analysis` and its `sources:` names the records
+it is written from: `raw/MANIFEST.md` and
+`raw/inventory/corpus-inventory.yaml`, and
+`raw/inventory/package-proposals.md` too when that file exists, since the
+report lists its proposals. It names no other path: a file of the R package or
+of `wiki/generated/` there turns the check red. The report runs in
+this order. If private material is set aside, its first sentence is the
+visibility sentence of step 1 and its second says that private material was set
+aside. Then the scene — what you found in their folder in plain terms, what you
 could read, what you could not, what you inferred and how sure you are — then
-the counts, then the gaps, each with why it matters and how to supply it. If
-private material was set aside, say so first. For an imported dissertation,
+the counts, then the gaps, each with why it matters and how to supply it. For
+an imported dissertation,
 add **Proposed refinements to your answers**: for each proposal, your words
 and the proposed text side by side, the evidence, and how to accept, edit or
 decline it; nothing in it has been applied yet. In a repository,
 `node tools/ingest-sources.mjs` prints a `package:` and a `generated:` line on
-every run, so the report always has **What I read from your package**: under each of the two, each file it
-listed, or its `none` line as printed; then each proposal from
+every run, so the report always has **What I read from your package**: for each of the two, either the
+label `package:` or `generated:` with each file it listed under it, or its
+`none` line as printed, which begins with that label already: write no second
+label above it; then each proposal from
 `raw/inventory/package-proposals.md` with its status, the pages written because
 the author accepted them, and the accepted bibliography entries still to be
 copied in by "Add my references to the thesis". When it listed no file under
