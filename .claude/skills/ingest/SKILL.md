@@ -16,7 +16,7 @@ Whether a finished dissertation was imported is said by the lock,
 `dataimago-spec.yaml`, for the author's interview answers (step 4, step 5)
 and the referenced repository's address (`source.referencedRepo`). The re-run mode is **not** a spec field: it is the rule in
 `KNOWLEDGE.md` (merge by default; `/ingest --bootstrap` to overwrite seeded
-pages). An R-package repo whose spec carries `vertical.rpkg.knowledge.wikiMode`
+pages, `wiki/log.md` excepted). An R-package repo whose spec carries `vertical.rpkg.knowledge.wikiMode`
 is honoured; a dissertation spec never gains that field.
 
 Never modify a file's contents under `raw/`. Never open `raw/private/`. Never

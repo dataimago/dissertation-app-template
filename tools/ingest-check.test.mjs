@@ -1145,3 +1145,8 @@ test('review round 1: calling log.md seeded does not let any run rewrite it', ()
   for (const doc of ['.claude/skills/ingest/SKILL.md', 'KNOWLEDGE.md']) assert.ok(flatDoc(doc).includes(RULE), `${doc} does not state the exception`);
   assert.ok(skillPart('## 0. Orient', '## 1. Classify').includes('overwrite seeded pages (those whose `generator:` is `dissertation-app-template/ingest`) too, `wiki/log.md` excepted (step 4).'), 'step 0 lets --bootstrap overwrite the log');
 });
+
+test('review round 2: every sentence letting --bootstrap overwrite seeded pages excepts wiki/log.md', () => {
+  assert.ok(flatDoc('KNOWLEDGE.md').includes('`/ingest --bootstrap` overwrites seeded pages too, `wiki/log.md` excepted.'), "KNOWLEDGE.md's rule has no exception");
+  assert.ok(flatDoc('.claude/skills/ingest/SKILL.md').includes('`/ingest --bootstrap` to overwrite seeded pages, `wiki/log.md` excepted)'), "the skill's opening has no exception");
+});

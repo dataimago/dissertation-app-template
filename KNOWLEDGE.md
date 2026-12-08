@@ -142,7 +142,7 @@ missing `sources:` makes it a guess.
 - Never fabricate a citation or a result.
 - Re-runs merge by default: `/ingest` never overwrites a page marked
   `curated: true` or a page with no `generator:` line; `/ingest --bootstrap`
-  overwrites seeded pages too. Either way it never writes under
+  overwrites seeded pages too, `wiki/log.md` excepted. Either way it never writes under
   `wiki/generated/` and never edits a page whose `generator:` is not its own
   (`dissertation-app-template/ingest`); `npm run ingest:check` says so if one
   was changed. This is a rule of this manual, not a field of
