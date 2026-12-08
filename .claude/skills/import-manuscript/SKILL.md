@@ -71,11 +71,26 @@ the reference for what "v1.0 looked like".
 
 ## 2. Convert
 
-- **LaTeX / knitr** → split on `\chapter{…}` (front matter before the first
-  chapter; appendices after `\appendix`), then per chapter:
-  `pandoc -f latex -t markdown+raw_tex --wrap=none --bibliography=<bib> --citeproc=false`
+**A cross-reference stays a reference** (to a table, figure, equation or
+section): when a table is renumbered, the sentence that cites it must follow.
+pandoc alone does not do this: it writes the number a `\ref` had in the
+original, and drops `\cref` and `\pageref` without a word.
+`tools/crossrefs.mjs` does it, in two steps around the conversion. Convert into
+a scratch folder outside `raw/` and the book, and place the chapters (§3) only
+after the second step.
+
+- **LaTeX / knitr** → first, from the repository root, mark the references:
+  `node tools/crossrefs.mjs prepare <scratch folder> <main source file> …`
+  (the main `.tex` or `.Rnw` of version 1.0: under `raw/manuscript/`, or in the
+  referenced repository, read where it is; if there is no main file, name each
+  chapter's file, all in one command). It writes a copy of each to the
+  scratch folder, with the `\input` and `\include` files inside it; convert that
+  copy, never the original. Split it on `\chapter{…}` (front matter before the
+  first chapter; appendices after `\appendix`), one file per chapter named as
+  it will be placed (`NN-<slug>.qmd`, §3), then per chapter:
+  `pandoc -f latex -t markdown+raw_tex-raw_html --wrap=none --bibliography=<bib>`
   (keep `\cite` as `[@key]`: pandoc's `-t markdown` converts `\cite{a,b}` to
-  `[@a; @b]`). For `.Rnw`, first turn `<<chunk>>= … @` blocks into
+  `[@a; @b]`). For `.Rnw`, before pandoc turn `<<chunk>>= … @` blocks into
   ```` ```{r} ```` fences (`knitr::purl`-style) — then, if the book is in this
   repository (`node tools/book-home.mjs` prints `home: app` or `home: referenced`; §3), escape them to
   ```` ```{{r}} ```` so the app's R-free `build-thesis.yml` does not demand
@@ -86,6 +101,21 @@ the reference for what "v1.0 looked like".
   creates `thesis/`, convert into a scratch folder and place figures with the
   bibliography after §3),
   then split on level-1 headings.
+- **Then the references, for every source.** After a LaTeX or knitr conversion,
+  once, with all the chapter and front-matter files together (a reference may
+  point into another chapter):
+  `node tools/crossrefs.mjs finish --map <scratch folder>/crossrefs.json <every converted file>`.
+  It puts each label on its table, figure, equation or heading
+  (`{#tbl-…}`, `{#fig-…}`, `{#eq-…}`, `{#sec-…}`), writes the references as
+  Quarto cross-references (`Table [-@tbl-…]` keeps the author's word and takes
+  Quarto's number; `@tbl-…` where `\cref` or `\autoref` wrote the word), and
+  leaves `??` for one it cannot convert. For Word, Quarto/Markdown and PDF
+  sources there is no map: run
+  `node tools/crossrefs.mjs finish <every converted file>`, which changes
+  nothing and lists the numbers typed by hand.
+  Never replace a cross-reference, or a `??`, with a number, and do not turn a
+  hand-typed number into a reference by guessing which table it means: that is
+  the author's to say.
 - Copy the `.bib` file(s) of version 1.0 (the ones under `raw/manuscript/` that
   `raw/inventory/version-1.0-files.txt` lists, and no `.bib` from anywhere else
   in `raw/`) to `references.bib` beside the chapters (merge if several; keep
@@ -230,9 +260,15 @@ Run the thesis build (`quarto render --to pdf` in the chapters' project, or
 push and let `build-thesis.yml` run; the `thesis-build` skill has the failure
 catalogue). Write `wiki/analyses/manuscript-import.md` — the fidelity note: the
 source used, the chapter map (source → file), what pandoc could not carry
-(custom macros, theorem environments, complex tables, cross-references,
+(custom macros, theorem environments, complex tables,
 `\input` fragments not found), and a checklist of what the author should read
-through. Its `type:` is `analysis` and its `sources:` names the files under
+through. For cross-references, `tools/crossrefs.mjs finish` (§2) has written the
+list: copy the `## Cross-references` section it prints, whole, into
+`wiki/analyses/manuscript-import.md`. It names every reference that was not
+converted and every number typed by hand. The program finds a typed number only
+after a word such as Table, Figure, Equation, Section, Chapter or Appendix: read
+the chapters for others (a bare "(3)" for an equation, "the second table") and
+add each one you find to that section, by name, with its file. Its `type:` is `analysis` and its `sources:` names the files under
 `raw/manuscript/` you converted from; where the dissertation stays in the
 referenced repository, `raw/inventory/corpus-inventory.yaml`. Link it from
 `wiki/index.md`; add an entry to `wiki/log.md`

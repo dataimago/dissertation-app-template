@@ -1,0 +1,20 @@
+heading: Cross-references
+count: {n} cross-references in your chapters are live: their numbers follow when a table, figure, equation or section is added or moved.
+count-one: 1 cross-reference in your chapters is live: its number follows when a table, figure, equation or section is added or moved.
+unconverted-heading: Not converted
+unconverted-intro: Each of these shows as ?? or as it was written, until you fix it.
+typed-heading: Numbers typed by hand
+typed-intro: These are plain text and will not change when your numbering does. Where one names your own table, figure, equation or section, replace the number with a cross-reference. One that names another work's is right as it is. To refer to one of yours, write `Table [-@tbl-means]`, where `{#tbl-means}` stands after the table's caption (add such a label if it has none; figures use fig-, equations eq-, sections sec-).
+inputs-heading: Files your source asks for that were not found
+none: None.
+no-label: No table, figure, equation or heading in your source has this label.
+no-caption: It is on a table or figure without a caption, and Quarto numbers only captioned ones.
+multiline: It is on one line of an equation that has several numbered lines.
+unnumbered: Its target has no number.
+other: Its label is not on a table, figure, numbered equation or heading (for example a theorem, a list item, a footnote, one part of a figure, or a place in running text).
+not-carried: Its target did not come through the conversion in a form that can hold the label.
+page: It printed a page number, which a Quarto cross-reference cannot give.
+name: It printed the title of its target, which a Quarto cross-reference cannot give.
+lost: The reference itself did not reach any chapter file.
+in-math: It stands inside an equation, where a cross-reference does not work.
+left: It is still written the old way.
