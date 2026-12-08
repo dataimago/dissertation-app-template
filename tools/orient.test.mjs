@@ -77,7 +77,7 @@ test('the command cannot run: the hook says so and names no folder', () => {
 // the template speaks of it. It agrees with the raw/manuscript/LOCKED.md
 // dissertation.ai writes: the originals stay as they are, and a revision the
 // author asks for goes in the derived chapters, which become version 1.1.
-const LOCKED_WORDS = 'The original files of version 1.0, under `raw/manuscript/` or in a referenced repository, are never edited; in the chapters `/import-manuscript` derives from them, an AI assistant does not rewrite or "improve" the text on its own initiative, but a revision the author asks for is made there, written only after they have seen the new wording and said yes, and moves each revised chapter\'s front matter from `version: "1.0"` to `version: "1.1"`; where this and `raw/manuscript/LOCKED.md` differ, `LOCKED.md` governs.';
+const LOCKED_WORDS = 'The original files of version 1.0, under `raw/manuscript/` or in a referenced repository, are never edited; in the chapters `/import-manuscript` derives from them (the `.qmd` files in the folder on the `chapters:` line of `node tools/book-home.mjs`), an AI assistant does not rewrite or "improve" the text on its own initiative, but a revision the author asks for is made there, written only after they have seen the new wording and said yes, and changes the line `version: "1.0"` at the top of each revised chapter to `version: "1.1"`; where this sentence and `raw/manuscript/LOCKED.md` differ, `LOCKED.md` governs.';
 
 const SPEAKS_OF_THE_LOCK = [
   'AGENTS.md',
@@ -86,7 +86,6 @@ const SPEAKS_OF_THE_LOCK = [
   'raw/README.md',
   '.claude/skills/thesis-build/SKILL.md',
   '.claude/agents/thesis-build-agent.md',
-  '.claude/agents/literature-synthesizer.md',
 ];
 
 const flat = (f) => readFileSync(join(REPO, f), 'utf8').replace(/\s+/g, ' ');
@@ -119,4 +118,10 @@ test('the build skill and its agent: a build fix is not a revision', () => {
 
 test('AGENTS.md forbids replacing the work only on the assistant\'s own initiative', () => {
   assert.ok(flat('AGENTS.md').includes('this one also forbids replacing the work on your own initiative.)'));
+});
+
+// Review round 2: the literature agent writes wiki/, so it is given no rule for
+// revising chapters.
+test('the literature agent keeps to summarize-and-cite', () => {
+  assert.ok(flat('.claude/agents/literature-synthesizer.md').includes('summarize and cite it; never rewrite it.'));
 });
