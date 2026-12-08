@@ -5,7 +5,7 @@ unconverted-heading: Not converted
 unconverted-intro: Fix each of these. Where one reached your chapter, it shows there as ?? or as it was written.
 typed-heading: Numbers typed by hand
 typed-intro: These are plain text and will not change when your numbering does. Where one names your own table, figure, equation or section, replace the number with a cross-reference. One that names another work's is right as it is. To refer to one of yours, write `Table [-@tbl-means]`, where `{#tbl-means}` stands after the table's caption (add such a label if it has none; figures use fig-, equations eq-, sections sec-).
-inputs-heading: Files your source asks for that were not found
+inputs-heading: Files your source asks for that were not read (not found, outside its folder, a link, or private)
 none: None.
 no-label: No table, figure, equation or heading in your source has this label.
 no-caption: It is on a table or figure without a caption, and Quarto numbers only captioned ones.

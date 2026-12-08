@@ -17,8 +17,8 @@
 //
 // A reference is converted only when its target was seen to get the label. It
 // writes nothing under raw/. Needs Node.js only.
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const COPY = Object.fromEntries(
@@ -43,14 +43,20 @@ const PREFIX = { tbl: 'tbl', fig: 'fig', eq: 'eq', sec: 'sec' };
 const REFERENCE = 'crefrange|Crefrange|labelcref|cpageref|autoref|pageref|nameref|subref|eqref|cref|Cref|vref|Vref|ref';
 
 // The source with comments and code listings blanked, position for position.
-function visible(text) {
-  const blank = (s) => s.replace(/[^\n]/g, ' ');
-  return text
-    .replace(new RegExp(`(\\\\begin\\{(${VERBATIM})\\})([\\s\\S]*?)(\\\\end\\{\\2\\})`, 'g'), (_, open, env, body, close) => blank(open + body + close))
-    .replace(/(^<<.*>>=[^\n]*)([\s\S]*?)(^@(?![A-Za-z]))/gm, (all) => blank(all)) // knitr chunks
-    .replace(/\\verb\*?(.)(.*?)\1/g, (all) => blank(all))
-    .replace(/(?<!\\)((?:\\\\)*)%[^\n]*/g, (all, slashes) => slashes + blank(all.slice(slashes.length)));
-}
+// One pass from the left, so that whichever of these starts first is the one: a
+// \begin{verbatim} in a comment opens nothing, a % in a listing comments nothing.
+const HIDDEN = new RegExp(
+  [
+    '\\\\(?:url|href)\\{[^{}\\n]*\\}', // kept: a % in an address is not a comment
+    '\\\\\\\\|\\\\%', // kept: a line break, a printed %
+    '\\\\verb\\*?([^A-Za-z\\s*])[^\\n]*?\\1',
+    `\\\\begin\\{(${VERBATIM})\\}[\\s\\S]*?\\\\end\\{\\2\\}`,
+    '^<<.*>>=[^\\n]*[\\s\\S]*?^@(?![A-Za-z])', // a knitr chunk
+    '%[^\\n]*',
+  ].join('|'),
+  'gm',
+);
+const visible = (text) => text.replace(HIDDEN, (all) => (/^(\\(url|href)\{|\\\\$|\\%$)/.test(all) ? all : all.replace(/[^\n]/g, ' ')));
 
 // The index of the brace that closes the one at `open`.
 function closing(text, open) {
@@ -190,6 +196,18 @@ function mark(source, state, where) {
     .reduce((out, e) => out.slice(0, e.at) + e.text + out.slice(e.end), source);
 }
 
+// The roots whose raw/ is the author's: where the command is run, and here.
+const ROOTS = () => [process.cwd(), join(dirname(fileURLToPath(import.meta.url)), '..')].map((root) => realpathSync(root));
+const under = (real, ...folder) => ROOTS().some((root) => `${real}${sep}`.startsWith(join(root, ...folder) + sep));
+
+// A file to read as source: itself, not a link to another, and not private.
+// `top` also rules out a linked folder between it and the file.
+function mayRead(path, top = dirname(path)) {
+  if (!existsSync(path) || !lstatSync(path).isFile()) return false;
+  const real = realpathSync(path);
+  return real === join(realpathSync(top), relative(top, path)) && !under(real, 'raw', 'private');
+}
+
 // \input and \include, followed within the main file's folder. The text comes
 // back in pieces, each with the file and line it was written on.
 function inlined(path, file, top, state, open = new Set()) {
@@ -198,16 +216,15 @@ function inlined(path, file, top, state, open = new Set()) {
   const pieces = [];
   let done = 0;
   const own = (from, to) => pieces.push({ text: text.slice(from, to), file, line: text.slice(0, from).split('\n').length });
-  for (const m of seen.matchAll(/\\(input|include)\s*\{([^}#\\]+)\}/g)) {
-    const name = m[2].trim();
-    const found = [name, `${name}.tex`].map((n) => resolve(top, n)).find((p) => p.startsWith(top + sep) && /\.(tex|rnw)$/i.test(p) && existsSync(p));
-    if (!found || open.has(found)) {
-      if (!found) state.missing.push(name);
-      continue;
-    }
+  for (const m of seen.matchAll(/\\(?:input|include)(?![A-Za-z])\s*(?:\{([^}#]*)\}|([^\s{}\\#%]+))/g)) {
+    const name = (m[1] ?? m[2]).trim();
+    const found = [name, `${name}.tex`].map((n) => resolve(top, n))
+      .find((p) => p.startsWith(top + sep) && /\.(tex|rnw)$/i.test(p) && mayRead(p, top));
+    // What is not read here is taken out of the copy: pandoc would follow it.
     own(done, m.index);
-    pieces.push(...inlined(found, found.slice(top.length + 1), top, state, new Set([...open, found])));
     done = m.index + m[0].length;
+    if (!found) state.missing.push(name);
+    else if (!open.has(found)) pieces.push(...inlined(found, relative(top, found), top, state, new Set([...open, found])));
   }
   own(done, text.length);
   return pieces;
@@ -231,6 +248,8 @@ function prepare(folder, sources) {
   const state = { labels: {}, refs: [], missing: [], ids: new Set(), count: 0 };
   const twice = sources.map((s) => basename(s)).find((name, i, all) => all.indexOf(name) !== i);
   if (twice) fail(`two of the sources are called ${twice}, and the copies would overwrite each other; prepare them under different names.`);
+  const refused = sources.find((source) => !mayRead(resolve(source)));
+  if (refused) fail(`${refused} is not read: it is missing, a link, or under raw/private/.`);
   mkdirSync(folder, { recursive: true });
   for (const source of sources) {
     const out = join(folder, basename(source));
@@ -474,8 +493,7 @@ function fail(message) {
   process.exit(1);
 }
 
-// raw/ is the author's: nothing here is written into it. It is the raw/ of the
-// folder the command is run in (the repository root) or of this tool's own.
+// raw/ is the author's: nothing here is written into it.
 function outsideRaw(path) {
   let at = resolve(path);
   let rest = '';
@@ -483,9 +501,7 @@ function outsideRaw(path) {
     rest = join(basename(at), rest);
     at = dirname(at);
   }
-  const real = join(realpathSync(at), rest);
-  const roots = [process.cwd(), join(dirname(fileURLToPath(import.meta.url)), '..')];
-  if (roots.some((root) => `${real}${sep}`.startsWith(join(realpathSync(root), 'raw') + sep))) {
+  if (under(join(realpathSync(at), rest), 'raw')) {
     fail(`${path} is under raw/, which is never written. Work on a copy outside it.`);
   }
 }

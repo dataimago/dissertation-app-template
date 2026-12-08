@@ -14,7 +14,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -355,6 +355,42 @@ test('an index entry or spacing between a heading and its label leaves it the he
 \addcontentsline{toc}{section}{B}\label{sec:b}
 `);
   assert.deepEqual([map.labels['sec:a'].id, map.labels['sec:b'].id], ['sec-a', 'sec-b']);
+});
+
+test('prepare never opens a link or a private file, and leaves pandoc no \\input to follow to one', () => {
+  const root = scratch();
+  put(root, 'raw/private/secret.tex', 'SYNTHETIC-SECRET\n');
+  put(root, 'raw/manuscript/main.tex', 'A.\n\\input{linked}\n\\input{folder/secret}\n\\input{../private/secret}\n\\input raw/private/secret\n\\include{raw/private/secret}\nB.\n');
+  symlinkSync(join(root, 'raw/private/secret.tex'), join(root, 'raw/manuscript/linked.tex'));
+  symlinkSync(join(root, 'raw/private'), join(root, 'raw/manuscript/folder'));
+  ok(tool(root, 'prepare', 'work', 'raw/manuscript/main.tex'));
+  const marked = get(join(root, 'work/main.tex'));
+  assert.ok(!marked.includes('SYNTHETIC-SECRET'), 'private text was copied');
+  assert.ok(!/\\(input|include)/.test(marked), `pandoc is left a file to read:\n${marked}`);
+  const report = ok(tool(root, 'finish', '--map', 'work/crossrefs.json', put(root, 'work/01.qmd', 'A.\n')));
+  for (const name of ['linked', 'folder/secret', '../private/secret', 'raw/private/secret']) assert.ok(report.includes(`- \`${name}\``), `${name} is not listed`);
+
+  for (const [i, source] of ['raw/private/secret.tex', 'raw/manuscript/linked.tex'].entries()) {
+    const run = tool(root, 'prepare', `refused${i}`, source);
+    assert.notEqual(run.status, 0, `${source} was read`);
+    assert.ok(!existsSync(join(root, `refused${i}`, source.split('/').pop())));
+  }
+});
+
+test('a comment, \\verb or address that only mentions a listing or a % hides no real reference', () => {
+  const { marked, map } = prepared(String.raw`% \begin{verbatim}
+\verb|\begin{verbatim}| and \url{http://a/b%20c} see \cref{tab:a}.
+\begin{table}\caption{c}\label{tab:a}\end{table}
+Half\\% \begin{comment}
+Then \ref{tab:a}.
+\begin{verbatim}
+% \end{nothing} \ref{tab:code}
+\end{verbatim}
+Last \ref{tab:a}.
+`);
+  assert.equal(map.labels['tab:a'].id, 'tbl-a');
+  assert.deepEqual(map.refs.map((r) => r.labels[0]), ['tab:a', 'tab:a', 'tab:a']);
+  assert.ok(marked.includes('\\ref{tab:code}'), 'a reference inside a listing was marked');
 });
 
 // ── The skill's words ───────────────────────────────────────────────────────
