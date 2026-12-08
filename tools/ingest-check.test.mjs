@@ -1087,7 +1087,9 @@ test('write 1 says what stays in the inbox, in AGENTS.md and KNOWLEDGE.md', () =
 test('the report begins with the visibility sentence, and nothing else claims first place', () => {
   const step6 = skillPart('## 6. The report', '## 7. Hand-off');
   assert.doesNotMatch(step6, /say so first/);
-  assert.ok(step6.includes('If private material is set aside, the report\'s first sentence is the visibility sentence of step 1 and its second says that private material was set aside; the scene follows them.'), 'step 6 does not say which sentence comes first');
+  assert.ok(step6.includes('The report runs in this order. If private material is set aside, its first sentence is the visibility sentence of step 1 and its second says that private material was set aside. Then the scene'), 'step 6 does not give one order');
+  // review round 1: no second instruction about what the report leads with
+  assert.doesNotMatch(step6, /Lead with/);
 });
 
 test('all four visibility results are sentences to write, marked alike', () => {
@@ -1136,4 +1138,10 @@ test('a file set aside as private gets no claim in the inventory, in the skill, 
   assert.ok(skillPart('## 2. Inventory', '## 3. Sources pages').includes(RULE), 'the inventory step does not state it');
   // a stand-alone run's inventory is committed later, so it holds to the same
   assert.ok(skillPart('## 2. Inventory', '## 3. Sources pages').includes('In a stand-alone run this holds for every file you class `private`.'));
+});
+
+test('review round 1: calling log.md seeded does not let any run rewrite it', () => {
+  const RULE = 'Those two lines never make `wiki/log.md` one to overwrite: on every run, `--bootstrap` included, an entry is added at its top and the entries already there stay as written.';
+  for (const doc of ['.claude/skills/ingest/SKILL.md', 'KNOWLEDGE.md']) assert.ok(flatDoc(doc).includes(RULE), `${doc} does not state the exception`);
+  assert.ok(skillPart('## 0. Orient', '## 1. Classify').includes('overwrite seeded pages (those whose `generator:` is `dissertation-app-template/ingest`) too, `wiki/log.md` excepted (step 4).'), 'step 0 lets --bootstrap overwrite the log');
 });

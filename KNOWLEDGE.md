@@ -98,7 +98,10 @@ kebab-case filenames; no orphans.
 `wiki/index.md` and `wiki/log.md` are the wiki's own catalog and history and
 rest on no source: their `type:` is `index` and `log`, and neither has a
 `sources:` line. In every other respect they are seeded pages like any other:
-`curated: false` and `generator: dissertation-app-template/ingest`.
+`curated: false` and `generator: dissertation-app-template/ingest`. Those two
+lines never make `wiki/log.md` one to overwrite: on every run, `--bootstrap`
+included, an entry is added at its top and the entries already there stay as
+written.
 
 `sources:` is what makes provenance machine-checkable: on any other page, a
 missing `sources:` makes it a guess.

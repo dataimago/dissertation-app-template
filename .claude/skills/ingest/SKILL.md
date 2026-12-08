@@ -45,7 +45,7 @@ into `raw/inbox/` together, and `/ingest` runs in full, reusing them (step 0).
   re-run. Merge by default: never overwrite a page marked `curated: true`,
   never a page with no `generator:` line. Invoked as `/ingest --bootstrap`,
   overwrite seeded pages (those whose `generator:` is
-  `dissertation-app-template/ingest`) too.
+  `dissertation-app-template/ingest`) too, `wiki/log.md` excepted (step 4).
 - Run `node tools/ingest-sources.mjs`: it names what you read beyond `raw/`
   (step 3, "From the R package and the generator's pages"). Under `package:`,
   the files of the author's R package: the one `node tools/book-home.mjs`
@@ -440,7 +440,10 @@ newest first: each entry is added at the top, and no entry is ever changed or re
 `wiki/index.md` and `wiki/log.md` are the wiki's own catalog and history and
 rest on no source: their `type:` is `index` and `log`, and neither has a
 `sources:` line. In every other respect they are seeded pages like any other:
-`curated: false` and `generator: dissertation-app-template/ingest`.
+`curated: false` and `generator: dissertation-app-template/ingest`. Those two
+lines never make `wiki/log.md` one to overwrite: on every run, `--bootstrap`
+included, an entry is added at its top and the entries already there stay as
+written.
 
 ## 5. Propose refinements to the spec (imported dissertation only)
 
@@ -484,10 +487,10 @@ On a re-run, rewrite the report whole, for the state the repository is in now
 `wiki/log.md`. Its `type:` is `analysis` and its `sources:` names the two
 records it is written from, `raw/MANIFEST.md` and
 `raw/inventory/corpus-inventory.yaml`, and no other path (a file of the R
-package or of `wiki/generated/` there turns the check red). If private material
-is set aside, the report's first sentence is the visibility sentence of step 1
-and its second says that private material was set aside; the scene follows
-them. Lead with the scene — what you found in their folder in plain terms, what you
+package or of `wiki/generated/` there turns the check red). The report runs in
+this order. If private material is set aside, its first sentence is the
+visibility sentence of step 1 and its second says that private material was set
+aside. Then the scene — what you found in their folder in plain terms, what you
 could read, what you could not, what you inferred and how sure you are — then
 the counts, then the gaps, each with why it matters and how to supply it. For
 an imported dissertation,
