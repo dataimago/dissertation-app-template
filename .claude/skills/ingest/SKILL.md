@@ -484,10 +484,12 @@ unless the manuscript has changed.
 Write `wiki/analyses/ingest-report.md` **for the author, not for the machine**.
 On a re-run, rewrite the report whole, for the state the repository is in now
 (what this run found, did and still needs); the history of runs is
-`wiki/log.md`. Its `type:` is `analysis` and its `sources:` names the two
-records it is written from, `raw/MANIFEST.md` and
-`raw/inventory/corpus-inventory.yaml`, and no other path (a file of the R
-package or of `wiki/generated/` there turns the check red). The report runs in
+`wiki/log.md`. Its `type:` is `analysis` and its `sources:` names the records
+it is written from: `raw/MANIFEST.md` and
+`raw/inventory/corpus-inventory.yaml`, and
+`raw/inventory/package-proposals.md` too when that file exists, since the
+report lists its proposals. It names no other path: a file of the R package or
+of `wiki/generated/` there turns the check red. The report runs in
 this order. If private material is set aside, its first sentence is the
 visibility sentence of step 1 and its second says that private material was set
 aside. Then the scene — what you found in their folder in plain terms, what you

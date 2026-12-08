@@ -1115,7 +1115,8 @@ test('each missing value or kind of claim is a gap of its own', () => {
 
 test('each report names its sources, and the ingest report names none that needs an accepted proposal', () => {
   const step6 = skillPart('## 6. The report', '## 7. Hand-off');
-  assert.ok(step6.includes('Its `type:` is `analysis` and its `sources:` names the two records it is written from, `raw/MANIFEST.md` and `raw/inventory/corpus-inventory.yaml`, and no other path'), 'step 6 does not give the report its sources');
+  assert.ok(step6.includes('Its `type:` is `analysis` and its `sources:` names the records it is written from: `raw/MANIFEST.md` and `raw/inventory/corpus-inventory.yaml`, and `raw/inventory/package-proposals.md` too when that file exists, since the report lists its proposals'), 'step 6 does not give the report its sources');
+  assert.ok(step6.includes('It names no other path: a file of the R package or of `wiki/generated/` there turns the check red'), 'step 6 does not keep package paths out of the report\'s sources');
   const imported = flatDoc('.claude/skills/import-manuscript/SKILL.md');
   assert.ok(imported.includes('Its `type:` is `analysis` and its `sources:` names the files under `raw/manuscript/` you converted from; where the dissertation stays in the referenced repository, `raw/inventory/corpus-inventory.yaml`.'), '/import-manuscript does not give its report sources');
   // the reason for "no other path": the check refuses a seeded page resting on the package with no accepted row
