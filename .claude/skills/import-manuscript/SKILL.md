@@ -247,10 +247,11 @@ derivative (the hub wrote the lock at provision time and never names one — a
 derivative did not exist yet):
 
 > The working copy you extend is `<chapters dir>` (created by
-> `/import-manuscript` on <date> from `<source file>`). These files remain the
-> record of version 1.0: if the two disagree about what version 1.0 says, these
-> win. A revision the author asks for in the working copy differs from them on
-> purpose, and they do not override it.
+> `/import-manuscript` on <date> from `<source file>`). The original files, not
+> the working copy, remain the record of version 1.0: if the two disagree about
+> what version 1.0 says, the originals win. A revision the author asks for in the
+> working copy differs from the originals on purpose, and the originals do not
+> override it.
 
 Never modify anything else under `raw/manuscript/`. Verify the sources are
 byte-identical before and after (`git status raw/manuscript` must show only

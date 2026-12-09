@@ -414,12 +414,13 @@ test('the skill runs the tool around pandoc, keeps its list in the report, and n
 test('the line added to LOCKED.md has the originals win about what version 1.0 says, not over a revision', () => {
   const skill = read(SKILL).replace(/\n> ?/g, ' ').replace(/\s+/g, ' ');
   for (const needle of [
-    'These files remain the record of version 1.0: if the two disagree about what version 1.0 says, these win.',
-    'A revision the author asks for in the working copy differs from them on purpose, and they do not override it.',
+    'The original files, not the working copy, remain the record of version 1.0: if the two disagree about what version 1.0 says, the originals win.',
+    'A revision the author asks for in the working copy differs from the originals on purpose, and the originals do not override it.',
   ]) {
     assert.ok(skill.includes(needle), `the skill's line for LOCKED.md does not say: ${needle}`);
   }
   assert.ok(!skill.includes('if the two ever disagree'), 'the old line, which reads as the originals overriding a revision, is still there');
+  assert.ok(!skill.includes('These files remain'), 'after naming the working copy, "these files" can be read as the chapters');
 });
 
 test('finish reads no map that is a link or private', () => {
