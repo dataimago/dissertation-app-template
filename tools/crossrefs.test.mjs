@@ -454,14 +454,14 @@ const OPTION = String.raw`\documentclass{report}
 \usepackage{cleveref}
 \begin{document}
 \begin{table}\caption{Means}\label{tab:a}\begin{tabular}{l}a\end{tabular}\end{table}
-Opt: \cref[x]{tab:a} and \Cref*[y]{tab:a}. Plain: \cref{tab:a}.
+Opt: \cref[x]{tab:a} and \Cref*[y]{tab:a}. Plain: \cref{tab:a}. Two: \cref[a][b]{tab:a}.
 \end{document}
 `;
 
 test('a reference written with an option in square brackets is marked, so it does not reach pandoc', () => {
   const { marked, map } = prepared(OPTION);
   assert.ok(!/\\[cC]ref\*?\[/.test(marked), `a reference with an option is left for pandoc:\n${marked}`);
-  assert.deepEqual(map.refs.map((r) => [r.labels, r.option ?? null]), [[['tab:a'], '[x]'], [['tab:a'], '[y]'], [['tab:a'], null]]);
+  assert.deepEqual(map.refs.map((r) => [r.labels, r.option ?? null]), [[['tab:a'], '[x]'], [['tab:a'], '[y]'], [['tab:a'], null], [['tab:a'], '[a][b]']]);
 });
 
 test('pandoc converts a chapter with such a reference, and the reference is left as ?? and named', needsPandoc, () => {
@@ -471,7 +471,7 @@ test('pandoc converts a chapter with such a reference, and the reference is left
   assert.equal(run.status, 0, `pandoc stopped: ${run.stderr}`);
   const report = ok(tool(root, 'finish', '--map', 'work/crossrefs.json', 'work/01-t.qmd'));
   const qmd = get(join(root, 'work/01-t.qmd'));
-  assert.match(qmd, /Opt: \[\?\?\]\{\.unresolved-ref ref="tab:a" why="option"\} and \[\?\?\]\{\.unresolved-ref ref="tab:a" why="option"\}\. Plain: @tbl-a\./);
+  assert.match(qmd, /Opt: \[\?\?\]\{\.unresolved-ref ref="tab:a" why="option"\} and \[\?\?\]\{\.unresolved-ref ref="tab:a" why="option"\}\. Plain: @tbl-a\. Two: \[\?\?\]\{\.unresolved-ref ref="tab:a" why="option"\}\./);
   assert.match(report, /^- `tab:a` in 01-t\.qmd: .*option in square brackets/m);
 });
 
@@ -552,6 +552,25 @@ test('split cuts a converted Word file on its level-1 headings, and not on a # i
   assert.equal(get(join(root, 'work/00-front-matter.qmd')), 'An invented title page.\n');
   assert.equal(get(join(root, 'work/01-introduction.qmd')), '# Introduction\n\nI.\n\n```\n# not a heading\n```\n');
   assert.equal(get(join(root, 'work/02-invented-methods.qmd')), '# Invented Methods {#sec-m .unnumbered}\n\nM.\n\n## A section\n');
+});
+
+// Review round 1: a converted Word file may open with a horizontal rule.
+test('split does not take two horizontal rules at the top of a Word file for front matter that hides a heading', () => {
+  const root = scratch();
+  put(root, 'work/w.md', '---\n\n# One\n\nA.\n\n---\n\n# Two\n\nB.\n');
+  assert.deepEqual(ok(tool(root, 'split', 'work/w.md')).trim().split('\n'), ['work/00-front-matter.qmd', 'work/01-one.qmd', 'work/02-two.qmd']);
+  assert.equal(get(join(root, 'work/01-one.qmd')), '# One\n\nA.\n\n---\n');
+});
+
+// Review round 1: a knitr source is copied as .Rnw; split reads that copy.
+test('split reads a knitr copy as it was written (.Rnw), chunks kept, and writes .tex chapters', () => {
+  const root = scratch();
+  put(root, 'src/main.Rnw', '\\documentclass{report}\n\\begin{document}\n\\chapter{Invented analysis}\n<<chunk>>=\n# \\chapter{not here}\nx <- 1\n@\n\\chapter{Second}\nB.\n\\end{document}\n');
+  ok(tool(root, 'prepare', 'work', 'src/main.Rnw'));
+  assert.deepEqual(ok(tool(root, 'split', 'work/main.Rnw')).trim().split('\n'), ['work/01-invented-analysis.tex', 'work/02-second.tex']);
+  assert.match(get(join(root, 'work/01-invented-analysis.tex')), /<<chunk>>=\n# \\chapter\{not here\}\nx <- 1\n@/);
+  assert.ok(flat(SKILL).includes('`node tools/crossrefs.mjs split <scratch folder>/<main file name> …`'), 'the skill tells split to read a .tex copy of a .Rnw source');
+  assert.ok(!flat(SKILL).includes('split <scratch folder>/<main file name>.tex'), 'the skill still names a .tex copy');
 });
 
 test('the skill gives the Word conversion whole too: its input, its output, and the split', () => {
@@ -640,7 +659,7 @@ test('the skill names its scratch folder, which the template never lets be commi
 test('the skill gives every command of the conversion whole: the split, and pandoc with its input and output', () => {
   const skill = flat(SKILL);
   for (const needle of [
-    '`node tools/crossrefs.mjs split <scratch folder>/<main file name>.tex …`',
+    '`node tools/crossrefs.mjs split <scratch folder>/<main file name> …`',
     '`pandoc -f latex -t markdown+raw_tex-raw_html --wrap=none --bibliography=<bib> <scratch folder>/NN-<slug>.tex -o <scratch folder>/NN-<slug>.qmd`',
   ]) assert.ok(skill.includes(needle), `the skill does not say: ${needle}`);
   assert.ok(skill.indexOf('crossrefs.mjs prepare') < skill.indexOf('crossrefs.mjs split') && skill.indexOf('crossrefs.mjs split') < skill.indexOf('`pandoc -f latex'), 'the steps are out of order');
@@ -798,6 +817,28 @@ test('a chapter pulled in by \\subfile or \\import is in the copy, its body only
   const report = ok(tool(root, 'finish', '--map', 'work/crossrefs.json', put(root, 'work/01.qmd', 'Nothing.\n')));
   assert.match(report, /^- `gone:one` in chapters\/one\.tex, line 6\. /m);
   assert.match(report, /^- `gone:four` in parts\/sub\/four\.tex, line 1\. /m);
+});
+
+// Review round 1. subfiles.sty (v2.2) loads a \subfile with \subimport of its
+// own folder, so what it \inputs is read from there first; import.sty (v6.2)
+// defines \inputfrom as \import and \subinputfrom as \subimport, so they move
+// the folder too. An \input in a file read from another folder falls back to
+// the main file's folder, as LaTeX's search does.
+test('what a \\subfile pulls in is read from the subfile\'s folder; \\inputfrom moves the folder as \\import does', () => {
+  const root = scratch();
+  put(root, 'src/main.tex', '\\begin{document}\n\\subfile{chapters/one}\n\\inputfrom{parts/}{two}\n\\end{document}\n');
+  put(root, 'src/chapters/one.tex', '\\documentclass[../main.tex]{subfiles}\n\\begin{document}\n\\chapter{One}\n\\input{section}\n\\subimport{deeper/}{part}\n\\input{shared}\n\\end{document}\n');
+  put(root, 'src/chapters/section.tex', 'CHAPTER-SECTION\n');
+  put(root, 'src/section.tex', 'WRONG-SECTION\n');
+  put(root, 'src/chapters/deeper/part.tex', 'DEEPER-PART\n');
+  put(root, 'src/shared.tex', 'SHARED-FROM-MAIN\n');
+  put(root, 'src/parts/two.tex', '\\chapter{Two}\n\\input{near}\n');
+  put(root, 'src/parts/near.tex', 'NEAR-TWO\n');
+  ok(tool(root, 'prepare', 'work', 'src/main.tex'));
+  const marked = get(join(root, 'work/main.tex'));
+  for (const text of ['CHAPTER-SECTION', 'DEEPER-PART', 'SHARED-FROM-MAIN', 'NEAR-TWO']) assert.ok(marked.includes(text), `${text} is not in the copy:\n${marked}`);
+  assert.ok(!marked.includes('WRONG-SECTION'), 'the subfile\'s \\input was read from the main file\'s folder');
+  assert.deepEqual(JSON.parse(get(join(root, 'work/crossrefs.json'))).missing, []);
 });
 
 // What a \subfile or an \import pulls in is read under the same guard as an

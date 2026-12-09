@@ -91,8 +91,9 @@ missing; if it holds files from an earlier run, empty it first.
   scratch folder, with the files its `\input`, `\include`, `\subfile` and
   `\import` pull in inside it; convert that copy, never the original. Split
   the copy into chapters:
-  `node tools/crossrefs.mjs split <scratch folder>/<main file name>.tex …`
-  (every copy `prepare` wrote, in reading order, in one command). It writes
+  `node tools/crossrefs.mjs split <scratch folder>/<main file name> …`
+  (every copy `prepare` wrote, by the name and extension it has there, `.tex`
+  or `.Rnw`, in reading order, in one command). It writes
   one file per chapter beside the copy, each named as it will be placed (§3):
   `00-front-matter.tex` for what stands before the first `\chapter`,
   `NN-<slug>.tex` for each chapter in reading order, `9N-<slug>.tex` for each

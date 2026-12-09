@@ -143,7 +143,7 @@ function mark(source, state, where) {
 
   const command = new RegExp(
     `\\\\\\\\|\\\\(begin|end)\\{([^}]*)\\}|\\\\(chapter|section|subsection|subsubsection)(?![A-Za-z])|\\\\(caption)(?![A-Za-z])|\\\\(footnote)(?![A-Za-z])`
-    + `|\\\\label\\{([^}]*)\\}|\\\\(${REFERENCE})(?![A-Za-z])\\*?\\s*(\\[[^\\]]*\\])?\\s*\\{([^}]*)\\}(?:\\{([^}]*)\\})?|\\\\hyperref\\s*\\[([^\\]]*)\\]`,
+    + `|\\\\label\\{([^}]*)\\}|\\\\(${REFERENCE})(?![A-Za-z])\\*?\\s*((?:\\[[^\\]]*\\]\\s*){1,2})?\\{([^}]*)\\}(?:\\{([^}]*)\\})?|\\\\hyperref\\s*\\[([^\\]]*)\\]`,
     'g',
   );
   command.lastIndex = Math.max(body, 0);
@@ -278,14 +278,19 @@ function inlined(path, file, top, state, base = top, open = new Set(), body = fa
     const leaf = two ? last.trim() : (braced ?? bare).trim();
     const name = two ? `${folder.trim().replace(/\/?$/, '/')}${leaf}` : leaf;
     // one built from a macro cannot be worked out here
-    const found = /[\\#]/.test(`${name}`) ? undefined : [leaf, `${leaf}.tex`].map((n) => resolve(into, n))
+    // an \input searches the folder it was read from, then the main file's
+    const folders = two || one.startsWith('subfile') || into === top ? [into] : [into, top];
+    const found = /[\\#]/.test(`${name}`) ? undefined : folders.flatMap((f) => [leaf, `${leaf}.tex`].map((n) => resolve(f, n)))
       .find((p) => p.startsWith(top + sep) && /\.(tex|rnw)$/i.test(p) && mayRead(p, top));
     // What is not read here is taken out of the copy: pandoc would follow it.
     own(done, m.index);
     done = m.index + m[0].length;
     if (!found) state.missing.push(name);
     else if (!open.has(found)) {
-      pieces.push(...inlined(found, relative(top, found), top, state, two ? into : base, new Set([...open, found]), one?.startsWith('subfile')));
+      // a subfile is \subimport-ed from its own folder (subfiles.sty); the
+      // import package's commands, \inputfrom and the rest included, move to theirs
+      const subfile = one?.startsWith('subfile');
+      pieces.push(...inlined(found, relative(top, found), top, state, two ? into : subfile ? dirname(found) : base, new Set([...open, found]), subfile));
     }
   }
   own(done, end);
@@ -594,7 +599,8 @@ function split(paths) {
 const fromFile = (path) => slugOf(basename(path).replace(/\.[^.]*$/, '')) || 'chapter';
 
 function markdownParts(path, text) {
-  const code = spans(text).filter((s) => s.type === 'code');
+  // code only: a pair of horizontal rules (---) is not a block
+  const code = spans(text).filter((s) => s.type === 'code' && !text.startsWith('---', s.start));
   const starts = [...text.matchAll(/^# .*$/gm)].map((m) => m.index).filter((at) => !spanAt(code, at));
   const trim = (t) => `${t.replace(/^\n+|\s+$/g, '')}\n`;
   const parts = [];
