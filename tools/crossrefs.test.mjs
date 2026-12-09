@@ -509,5 +509,77 @@ test('no spelling of a private path stays in the copy, for any command pandoc fo
   assert.ok(!marked.includes('SYNTHETIC-SECRET'));
   const left = marked.split('\n').filter((line) => /^L\d/.test(line) && /\\(subfile|subfileinclude|import|subimport|usepackage|RequirePackage|input|include)(?![A-Za-z])/.test(line));
   assert.deepEqual(left, [], 'pandoc is left a private file to read');
-  for (const kept of ['\\usepackage{keep}', '\\subfile{chapters/one}', '\\subimport{chapters/}{two}']) assert.ok(marked.includes(kept), `${kept} was taken out`);
+  assert.ok(marked.includes('\\usepackage{keep}'), 'a package that is not private was taken out');
+  // a \subfile or \subimport of a file that is not there is not left for pandoc either: it is named
+  for (const gone of ['\\subfile{chapters/one}', '\\subimport{chapters/}{two}']) assert.ok(!marked.includes(gone), `${gone} is left for pandoc`);
+  const report = ok(tool(root, 'finish', '--map', 'work/crossrefs.json', put(root, 'work/01.qmd', 'A.\n')));
+  for (const name of ['chapters/one', 'chapters/two']) assert.ok(report.includes(`- \`${name}\``), `${name} is not listed`);
 });
+
+test('a chapter pulled in by \\subfile or \\import is in the copy, its body only, and its references are placed where the author wrote them', () => {
+  const root = scratch();
+  put(root, 'src/main.tex', '\\documentclass{report}\n\\usepackage{subfiles,import}\n\\begin{document}\n\\subfile{chapters/one}\n\\import{parts/}{two}\n\\end{document}\n');
+  put(root, 'src/chapters/one.tex', '\\documentclass[../main.tex]{subfiles}\n\\usepackage{SUBFILE-PREAMBLE}\n\\begin{document}\n\\chapter{One}\n\\begin{table}\\caption{Means}\\label{tab:a}\\end{table}\nSee \\ref{tab:a} and \\ref{gone:one}.\n\\end{document}\nAFTER-END\n');
+  put(root, 'src/parts/two.tex', '\\chapter{Two}\n\\subimport{sub/}{three}\n');
+  // \subimport's folder is the one its file stands in; an \input there reads from it
+  put(root, 'src/parts/sub/three.tex', 'Back to \\ref{tab:a}.\n\\input{four}\n');
+  put(root, 'src/parts/sub/four.tex', 'Lost \\ref{gone:four}.\n');
+  ok(tool(root, 'prepare', 'work', 'src/main.tex'));
+  const marked = get(join(root, 'work/main.tex'));
+  for (const text of ['\\chapter{One}', '\\chapter{Two}', 'Back to', 'Lost']) assert.ok(marked.includes(text), `${text} is not in the copy:\n${marked}`);
+  for (const text of ['SUBFILE-PREAMBLE', 'AFTER-END', '\\documentclass[../main.tex]']) assert.ok(!marked.includes(text), `the subfile's ${text} is in the copy`);
+  assert.doesNotMatch(marked, /\\(subfile|import|subimport|input)(?![A-Za-z])/, 'pandoc is left a file to follow');
+  const map = JSON.parse(get(join(root, 'work/crossrefs.json')));
+  assert.equal(map.labels['tab:a'].id, 'tbl-a');
+  assert.deepEqual(map.missing, []);
+  const report = ok(tool(root, 'finish', '--map', 'work/crossrefs.json', put(root, 'work/01.qmd', 'Nothing.\n')));
+  assert.match(report, /^- `gone:one` in chapters\/one\.tex, line 6\. /m);
+  assert.match(report, /^- `gone:four` in parts\/sub\/four\.tex, line 1\. /m);
+});
+
+// What a \subfile or an \import pulls in is read under the same guard as an
+// \input, and so is every file it pulls in itself, from its own folder.
+const PULLED_SPELLINGS = [
+  '\\input{raw/foo/../private/s}',
+  '\\input{../private/s}',
+  '\\input{../../private/s}',
+  '\\include{./..//../private/./s}',
+  '\\input{linked}',
+  '\\input{folder/s}',
+  '\\input raw/private/s',
+  '\\subfile{../../private/s}',
+  '\\subfileinclude{raw/foo/../private/s}',
+  '\\import{raw/}{private/s}',
+  '\\subimport{../../}{private/s}',
+  '\\subimport*{folder/}{s}',
+  '\\inputfrom{raw/foo/../}{private/s}',
+  '\\subincludefrom{../../private/}{s}',
+  '\\usepackage{amsmath, raw/foo/../private/s}',
+  '\\newcommand{\\where}{raw/private}\\input{\\where/s}',
+];
+const PULLING = /\\(input|include|subfile|subfileinclude|import|subimport|inputfrom|includefrom|subinputfrom|subincludefrom|usepackage|RequirePackage)(?![A-Za-z])/;
+
+for (const [where, main] of [['in its own folder', 'raw/manuscript/main.tex'], ['at the repository root', 'main.tex']]) {
+  test(`no file a \\subfile or an \\import pulls in, nor any it pulls in, reaches the copy from raw/private/ (main file ${where})`, () => {
+    const root = scratch();
+    const top = dirname(join(root, main));
+    put(root, 'raw/private/s.tex', 'SYNTHETIC-SECRET\n');
+    put(root, 'raw/private/private.tex', 'SYNTHETIC-SECRET\n');
+    put(root, 'raw/foo/keep.tex', 'x\n');
+    const body = PULLED_SPELLINGS.map((s, i) => `L${i} ${s} R`).join('\n');
+    put(top, 'chapters/one.tex', `\\documentclass[../main.tex]{subfiles}\n\\begin{document}\n\\chapter{One}\n${body}\n\\end{document}\n`);
+    put(top, 'parts/two.tex', `\\chapter{Two}\n${body}\n`);
+    for (const folder of ['chapters', 'parts']) {
+      symlinkSync(join(root, 'raw/private/s.tex'), join(top, folder, 'linked.tex'));
+      symlinkSync(join(root, 'raw/private'), join(top, folder, 'folder'));
+    }
+    put(root, main, `\\documentclass{report}\n\\begin{document}\n\\subfile{chapters/one}\n\\import{parts/}{two}\n\\subimport{parts/}{two}\n${body}\n\\end{document}\n`);
+    ok(tool(root, 'prepare', 'work', main));
+    const marked = get(join(root, 'work/main.tex'));
+    assert.ok(!marked.includes('SYNTHETIC-SECRET'), 'private text was copied');
+    const left = marked.split('\n').filter((line) => /^L\d/.test(line) && PULLING.test(line));
+    assert.deepEqual(left, [], 'pandoc is left a file to read');
+    const report = ok(tool(root, 'finish', '--map', 'work/crossrefs.json', put(root, 'work/01.qmd', 'A.\n')));
+    assert.ok(!report.includes('SYNTHETIC-SECRET'));
+  });
+}

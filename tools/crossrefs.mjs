@@ -5,8 +5,8 @@
 // drops \cref, \pageref and others without a word. So:
 //
 //   node tools/crossrefs.mjs prepare <folder> <main.tex> ...
-//       writes to <folder> a copy of each source, its \input and \include
-//       files inside it, with every reference and label replaced by a marker
+//       writes to <folder> a copy of each source, the files its \input,
+//       \include, \subfile and \import pull in inside it, with every reference and label replaced by a marker
 //       pandoc carries through, and <folder>/crossrefs.json
 //   node tools/crossrefs.mjs finish [--map <folder>/crossrefs.json] <file> ...
 //       rewrites the converted files: a label goes on its table, figure,
@@ -235,26 +235,50 @@ const withoutPrivate = (text, bases, state) => text.replace(
   },
 );
 
-// \input and \include, followed within the main file's folder. The text comes
-// back in pieces, each with the file and line it was written on.
-function inlined(path, file, top, state, open = new Set()) {
+// The commands that pull a file's text in where they stand: \input and
+// \include; the subfiles package's \subfile, whose file is a document of its
+// own (only its body is read); and the import package's, which name a folder
+// and a file, \import's from the main file's folder and \subimport's from the
+// folder of the file it stands in, which the \input in the file read then
+// follow.
+const PULL = new RegExp(
+  '\\\\(input|include|subfile|subfileinclude)(?![A-Za-z])\\*?\\s*(?:\\{([^{}]*)\\}|([^\\s{}\\\\#%]+))'
+  + '|\\\\(import|inputfrom|includefrom|subimport|subinputfrom|subincludefrom)(?![A-Za-z])\\*?\\s*\\{([^{}]*)\\}\\s*\\{([^{}]*)\\}',
+  'g',
+);
+
+// Every file these pull in, followed within the main file's folder and under
+// the same guard. The text comes back in pieces, each with the file and line
+// it was written on.
+function inlined(path, file, top, state, base = top, open = new Set(), body = false) {
   const text = readFileSync(path, 'utf8');
   const seen = visible(text);
   const pieces = [];
-  let done = 0;
-  const bases = [dirname(path), top, process.cwd(), state.folder];
-  const own = (from, to) => pieces.push({ text: withoutPrivate(text.slice(from, to), bases, state), file, line: text.slice(0, from).split('\n').length });
-  for (const m of seen.matchAll(/\\(?:input|include)(?![A-Za-z])\s*(?:\{([^}#]*)\}|([^\s{}\\#%]+))/g)) {
-    const name = (m[1] ?? m[2]).trim();
-    const found = [name, `${name}.tex`].map((n) => resolve(top, n))
+  // a subfile's own preamble is not the book's
+  const begin = body ? seen.indexOf('\\begin{document}') : -1;
+  const from = begin < 0 ? 0 : begin + '\\begin{document}'.length;
+  const end = begin < 0 ? text.length : Math.max(seen.indexOf('\\end{document}', from), from);
+  let done = from;
+  const bases = [dirname(path), base, top, process.cwd(), state.folder];
+  const own = (a, b) => pieces.push({ text: withoutPrivate(text.slice(a, b), bases, state), file, line: text.slice(0, a).split('\n').length });
+  for (const m of seen.slice(0, end).matchAll(PULL)) {
+    if (m.index < from) continue;
+    const [, one, braced, bare, two, folder, last] = m;
+    const into = two ? resolve(two.startsWith('sub') ? base : top, folder.trim()) : base;
+    const leaf = two ? last.trim() : (braced ?? bare).trim();
+    const name = two ? `${folder.trim().replace(/\/?$/, '/')}${leaf}` : leaf;
+    // one built from a macro cannot be worked out here
+    const found = /[\\#]/.test(`${name}`) ? undefined : [leaf, `${leaf}.tex`].map((n) => resolve(into, n))
       .find((p) => p.startsWith(top + sep) && /\.(tex|rnw)$/i.test(p) && mayRead(p, top));
     // What is not read here is taken out of the copy: pandoc would follow it.
     own(done, m.index);
     done = m.index + m[0].length;
     if (!found) state.missing.push(name);
-    else if (!open.has(found)) pieces.push(...inlined(found, relative(top, found), top, state, new Set([...open, found])));
+    else if (!open.has(found)) {
+      pieces.push(...inlined(found, relative(top, found), top, state, two ? into : base, new Set([...open, found]), one?.startsWith('subfile')));
+    }
   }
-  own(done, text.length);
+  own(done, end);
   return pieces;
 }
 
