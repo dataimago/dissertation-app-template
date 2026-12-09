@@ -5,15 +5,21 @@
 // drops \cref, \pageref and others without a word. So:
 //
 //   node tools/crossrefs.mjs prepare <folder> <main.tex> ...
-//       writes to <folder> a copy of each source, the files its \input,
-//       \include, \subfile and \import pull in inside it, with every reference and label replaced by a marker
-//       pandoc carries through, and <folder>/crossrefs.json
-//   node tools/crossrefs.mjs finish [--map <folder>/crossrefs.json] <file> ...
+//       writes to <folder> a copy of each source, with the files its \input,
+//       \include, \subfile and \import pull in inside it, every reference and
+//       label replaced by a marker pandoc carries through, and
+//       <folder>/crossrefs.json
+//   node tools/crossrefs.mjs split <folder>/<main.tex> ...
+//       writes beside each copy one file per chapter, named as the chapter
+//       will be placed (00-front-matter, NN-<slug>, 9N-<slug> for an
+//       appendix), and prints their paths
+//   node tools/crossrefs.mjs finish [--map <folder>/crossrefs.json] [--report <file>] <file> ...
 //       rewrites the converted files: a label goes on its table, figure,
 //       equation or heading in Quarto's form, and a reference to it becomes a
 //       Quarto cross-reference. Any other reference becomes a visible ??.
-//       Prints the "Cross-references" section of the import report.
-//       Without --map (Word, PDF, Markdown sources) it only reports.
+//       Prints the "Cross-references" section of the import report, and
+//       keeps it in the --report file. Without --map (Word, PDF, Markdown
+//       sources) it only reports.
 //
 // A reference is converted only when its target was seen to get the label. It
 // writes nothing under raw/. Needs Node.js only.
@@ -553,14 +559,94 @@ function report(files, { extra = [], shorts = [] }, missing) {
   return lines.join('\n');
 }
 
-function finish(mapPath, paths) {
+// ── The copy, one file per chapter ──────────────────────────────────────────
+// Each file is named as its chapter will be placed: 00-front-matter for what
+// stands before the first \chapter, NN-<slug> in reading order, 9N-<slug>
+// after \appendix (or inside an appendices environment, whose two ends are
+// taken out so that no file holds half of one). Each keeps the preamble.
+// A Markdown file (pandoc's from Word) is cut on its level-1 headings instead.
+const slugOf = (title) => title.replace(MARKER, ' ').replace(/\\[A-Za-z]+\*?/g, ' ').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48).replace(/-+$/, '');
+
+function split(paths) {
+  const used = new Set();
+  const written = [];
+  let chapter = 0;
+  let appendix = 0;
+  for (const path of paths) {
+    const text = readFileSync(path, 'utf8');
+    const markdown = /\.(md|qmd|markdown)$/i.test(path);
+    const parts = markdown ? markdownParts(path, text) : latexParts(path, text);
+    for (const part of parts) {
+      const number = part.front ? '00' : part.back ? `9${(appendix += 1)}` : String((chapter += 1)).padStart(2, '0');
+      const base = part.front ? '00-front-matter' : `${number}-${part.name}`;
+      let name = base;
+      for (let n = 2; used.has(name); n += 1) name = `${base}-${n}`;
+      used.add(name);
+      const out = join(dirname(path), `${name}.${markdown ? 'qmd' : 'tex'}`);
+      writeFileSync(out, part.text);
+      written.push(out);
+    }
+  }
+  console.log(written.join('\n'));
+}
+
+const fromFile = (path) => slugOf(basename(path).replace(/\.[^.]*$/, '')) || 'chapter';
+
+function markdownParts(path, text) {
+  const code = spans(text).filter((s) => s.type === 'code');
+  const starts = [...text.matchAll(/^# .*$/gm)].map((m) => m.index).filter((at) => !spanAt(code, at));
+  const trim = (t) => `${t.replace(/^\n+|\s+$/g, '')}\n`;
+  const parts = [];
+  const front = text.slice(0, starts[0] ?? text.length);
+  if (!starts.length) parts.push({ name: fromFile(path), text: trim(front) });
+  else if (front.trim()) parts.push({ front: true, text: trim(front) });
+  starts.forEach((at, i) => {
+    const title = text.slice(at + 2, text.indexOf('\n', at) < 0 ? text.length : text.indexOf('\n', at)).replace(/\s*\{[^{}]*\}\s*$/, '');
+    parts.push({ name: slugOf(title) || 'chapter', text: trim(text.slice(at, starts[i + 1] ?? text.length)) });
+  });
+  return parts;
+}
+
+function latexParts(path, text) {
+  const seen = visible(text);
+  const begin = seen.indexOf('\\begin{document}');
+  const from = begin < 0 ? 0 : begin + '\\begin{document}'.length;
+  const close = seen.lastIndexOf('\\end{document}');
+  const to = close < from ? text.length : close;
+  const preamble = begin < 0 ? '' : text.slice(0, begin);
+  const appendixAt = [...seen.slice(from, to).matchAll(/\\appendix(?![A-Za-z])|\\begin\{appendices\}/g)].map((m) => from + m.index)[0] ?? Infinity;
+  const starts = [...seen.slice(0, to).matchAll(/\\chapter(?![A-Za-z])/g)].map((m) => m.index).filter((at) => at >= from);
+  const parts = [];
+  const front = text.slice(from, starts[0] ?? to);
+  if (!starts.length) parts.push({ name: fromFile(path), text: front, back: false });
+  else if (seen.slice(from, starts[0]).replace(SILENT, '').trim()) parts.push({ front: true, text: front });
+  starts.forEach((at, i) => {
+    const title = argument(seen, at + '\\chapter'.length);
+    parts.push({
+      name: (title && slugOf(text.slice(title.open + 1, title.close))) || 'chapter',
+      text: text.slice(at, starts[i + 1] ?? to),
+      back: at > appendixAt,
+    });
+  });
+  for (const part of parts) {
+    const body = part.text.replace(/\\(begin|end)\{appendices\}/g, '').replace(/^\n+|\s+$/g, '');
+    part.text = `${preamble}\\begin{document}\n${body}\n\\end{document}\n`;
+  }
+  return parts;
+}
+
+function finish(mapPath, paths, reportPath) {
   if (mapPath && !mayRead(resolve(mapPath))) fail(`${mapPath} is not read: it is missing, a link, or under raw/private/.`);
   const map = mapPath ? JSON.parse(readFileSync(mapPath, 'utf8')) : { labels: {}, refs: [], missing: [] };
   const files = paths.map((path) => ({ path, name: basename(path), text: readFileSync(path, 'utf8') }));
   const before = files.map((f) => f.text);
   const found = mapPath ? convert(files, map) : {};
   files.forEach((f, i) => { if (f.text !== before[i]) writeFileSync(f.path, f.text); });
-  console.log(report(files, found, map.missing));
+  const section = report(files, found, map.missing);
+  // kept for the import report, beside the printed copy
+  if (reportPath) writeFileSync(reportPath, `${section}\n`);
+  console.log(section);
 }
 
 // ── Command line ────────────────────────────────────────────────────────────
@@ -587,14 +673,22 @@ if (mode === 'prepare' && args.length > 1) {
   const [folder, ...sources] = args;
   outsideRaw(folder);
   prepare(folder, sources);
+} else if (mode === 'split' && args.length) {
+  for (const file of args) {
+    outsideRaw(file);
+    if (!mayRead(resolve(file))) fail(`${file} is not read: it is missing, a link, or under raw/private/.`);
+  }
+  split(args);
 } else if (mode === 'finish' && args.length) {
-  const mapPath = args[0] === '--map' ? args[1] : null;
-  const files = mapPath ? args.slice(2) : args;
+  const options = {};
+  while (['--map', '--report'].includes(args[0])) options[args.shift()] = args.shift();
+  const files = args;
   if (!files.length) fail('finish: name the converted files.');
   files.forEach(outsideRaw);
-  const hidden = files.find((file) => isPrivate(resolve(file)) || (existsSync(file) && isPrivate(realpathSync(file))));
+  const hidden = [...files, options['--report']].filter(Boolean).find((file) => isPrivate(resolve(file)) || (existsSync(file) && isPrivate(realpathSync(file))));
   if (hidden) fail(`${hidden} is not read: it is under raw/private/.`);
-  finish(mapPath, files);
+  if (options['--report']) outsideRaw(options['--report']);
+  finish(options['--map'] ?? null, files, options['--report']);
 } else {
-  fail('usage: node tools/crossrefs.mjs prepare <folder> <source.tex> ... | finish [--map <folder>/crossrefs.json] <file> ...');
+  fail('usage: node tools/crossrefs.mjs prepare <folder> <source.tex> ... | split <folder>/<source.tex> ... | finish [--map <folder>/crossrefs.json] [--report <file>] <file> ...');
 }

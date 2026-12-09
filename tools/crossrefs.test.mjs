@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -38,9 +38,13 @@ function ok(result) {
   return result.stdout;
 }
 
-// The command the skill gives the assistant is the command these cases run.
+// The commands the skill gives the assistant are the commands these cases run:
+// its placeholders filled in, and an argument it leaves to the assistant
+// (the bibliography) left out.
 const pandocLine = read(SKILL).match(/`pandoc (-f latex [^`]*)`/)?.[1] ?? '';
-const pandocArgs = pandocLine.split(/\s+/).filter((a) => a && !a.includes('<'));
+const fill = (line, values) => Object.entries(values).reduce((a, [from, to]) => a.split(from).join(to), line)
+  .split(/\s+/).filter((arg) => arg && !arg.includes('<'));
+const pandocFor = (folder, name) => fill(pandocLine, { '<scratch folder>': folder, 'NN-<slug>': name });
 const has = (command) => spawnSync(command, ['--version']).status === 0;
 const needsPandoc = !has('pandoc') && !process.env.REQUIRE_PANDOC ? { skip: 'pandoc is not on this machine' } : {};
 
@@ -97,25 +101,23 @@ function manuscript() {
   return root;
 }
 
-// prepare, split on \chapter as the skill says, pandoc each part, finish.
+// prepare, split, pandoc each chapter, finish: the skill's commands, in its order.
 function imported(root, pandoc = ['pandoc']) {
   ok(tool(root, 'prepare', 'work', 'raw/manuscript/main.tex'));
-  const marked = get(join(root, 'work', 'main.tex'));
-  const parts = marked.slice(marked.indexOf('\\begin{document}') + 16, marked.indexOf('\\end{document}')).split(/(?=\\chapter[[{*])/).filter((p) => p.includes('\\chapter'));
-  const preamble = marked.slice(0, marked.indexOf('\\begin{document}'));
-  const files = parts.map((part, i) => {
-    const tex = put(root, `work/${i + 1}.tex`, `${preamble}\\begin{document}\n${part}\\end{document}\n`);
-    const out = `work/0${i + 1}-chapter.qmd`;
-    const run = spawnSync(pandoc[0], [...pandoc.slice(1), ...pandocArgs, tex, '-o', out], { cwd: root, encoding: 'utf8' });
+  const names = ok(tool(root, 'split', 'work/main.tex')).trim().split('\n').map((path) => basename(path, '.tex'));
+  const files = names.map((name) => {
+    const run = spawnSync(pandoc[0], [...pandoc.slice(1), ...pandocFor('work', name)], { cwd: root, encoding: 'utf8' });
     assert.equal(run.status, 0, `the skill's pandoc command failed: ${run.stderr}`);
-    return out;
+    return `work/${name}.qmd`;
   });
-  const report = ok(tool(root, 'finish', '--map', 'work/crossrefs.json', ...files));
-  return { report, methods: get(join(root, files[0])), results: get(join(root, files[1])) };
+  const report = ok(tool(root, 'finish', '--map', 'work/crossrefs.json', '--report', 'work/crossrefs-report.md', ...files));
+  assert.equal(get(join(root, 'work/crossrefs-report.md')), report, 'the report kept for the import report is not the one printed');
+  return { names, report, methods: get(join(root, files[0])), results: get(join(root, files[1])) };
 }
 
-function assertImported({ report, methods, results }) {
+function assertImported({ names, report, methods, results }) {
   const both = methods + results;
+  assert.deepEqual(names, ['01-invented-methods', '02-invented-results']);
   // the table and the sentence that cites it
   assert.match(methods, /Table[\s ]\[-@tbl-means\] shows/);
   assert.match(methods, /: Invented group means \{#tbl-means\}/);
@@ -137,11 +139,11 @@ function assertImported({ report, methods, results }) {
   assert.match(results, /Nothing is called \[\?\?\]\{\.unresolved-ref ref="tab:gone"/);
   assert.match(results, /on page[\s ]\[\?\?\]\{\.unresolved-ref ref="tab:means"/);
   assert.match(report, /^## Cross-references$/m);
-  assert.match(report, /`tab:gone`.*02-chapter\.qmd/);
+  assert.match(report, /`tab:gone`.*02-invented-results\.qmd/);
   assert.match(report, /`tab:means`.*page number/);
   // the number typed by hand stays as written, and is named
   assert.match(methods, /Table[\s ]2 here/);
-  assert.match(report, /"Table 2".*01-chapter\.qmd/);
+  assert.match(report, /"Table 2".*01-invented-methods\.qmd/);
   assert.ok(!report.includes('tab:comment') && !report.includes('tab:verbatim'), 'a comment or a code listing was read as a reference');
 }
 
@@ -464,12 +466,13 @@ test('a reference written with an option in square brackets is marked, so it doe
 
 test('pandoc converts a chapter with such a reference, and the reference is left as ?? and named', needsPandoc, () => {
   const { root } = prepared(OPTION);
-  const run = spawnSync('pandoc', [...pandocArgs, 'work/t.tex', '-o', 'work/01.qmd'], { cwd: root, encoding: 'utf8' });
+  assert.deepEqual(ok(tool(root, 'split', 'work/t.tex')).trim().split('\n'), ['work/01-t.tex']);
+  const run = spawnSync('pandoc', pandocFor('work', '01-t'), { cwd: root, encoding: 'utf8' });
   assert.equal(run.status, 0, `pandoc stopped: ${run.stderr}`);
-  const report = ok(tool(root, 'finish', '--map', 'work/crossrefs.json', 'work/01.qmd'));
-  const qmd = get(join(root, 'work/01.qmd'));
+  const report = ok(tool(root, 'finish', '--map', 'work/crossrefs.json', 'work/01-t.qmd'));
+  const qmd = get(join(root, 'work/01-t.qmd'));
   assert.match(qmd, /Opt: \[\?\?\]\{\.unresolved-ref ref="tab:a" why="option"\} and \[\?\?\]\{\.unresolved-ref ref="tab:a" why="option"\}\. Plain: @tbl-a\./);
-  assert.match(report, /^- `tab:a` in 01\.qmd: .*option in square brackets/m);
+  assert.match(report, /^- `tab:a` in 01-t\.qmd: .*option in square brackets/m);
 });
 
 // With cleveref, \vref and \Vref print the type word, as \cref and \Cref do
@@ -495,13 +498,171 @@ See \\vref{tab:a}. \\Vref{fig:b} shows it.
   }
 });
 
+// ── split: the copy, one file per chapter ───────────────────────────────────
+test('split writes one file per chapter, named as it will be placed, with the front matter and the appendices', () => {
+  const root = scratch();
+  const preamble = '\\documentclass{report}\n\\usepackage{amsmath}\n';
+  put(root, 'work/main.tex', `${preamble}\\begin{document}
+\\title{T}\\maketitle
+\\begin{abstract}An invented abstract.\\end{abstract}
+% \\chapter{Not a chapter}
+\\chapter{Invented Methods \\& Data}
+M.
+\\begin{verbatim}
+\\chapter{Not one either}
+\\end{verbatim}
+\\chapter*{Invented results}
+R.
+\\appendix
+\\chapter[Short]{Extra tables}
+A.
+\\begin{appendices}
+\\chapter{More}
+B.
+\\end{appendices}
+\\end{document}
+`);
+  const out = ok(tool(root, 'split', 'work/main.tex')).trim().split('\n');
+  assert.deepEqual(out, ['work/00-front-matter.tex', 'work/01-invented-methods-data.tex', 'work/02-invented-results.tex', 'work/91-extra-tables.tex', 'work/92-more.tex']);
+  for (const path of out) {
+    const text = get(join(root, path));
+    assert.ok(text.startsWith(`${preamble}\\begin{document}\n`), `${path} does not start with the preamble`);
+    assert.ok(text.endsWith('\\end{document}\n'), `${path} does not end the document`);
+    assert.equal(text.split('\\begin{document}').length, 2, path);
+    assert.equal(text.split('\\end{document}').length, 2, path);
+    assert.doesNotMatch(text, /\\(begin|end)\{appendices\}/, `${path} keeps half of an environment`);
+  }
+  assert.match(get(join(root, out[0])), /An invented abstract/);
+  assert.match(get(join(root, out[1])), /Not one either/);
+  assert.match(get(join(root, out[4])), /\\chapter\{More\}\nB\./);
+});
+
+test('split numbers on across several copies, and names a copy with no \\chapter after its file', () => {
+  const root = scratch();
+  put(root, 'work/one.tex', '\\chapter{First}\nA.\n\\chapter{Second}\nB.\n');
+  put(root, 'work/paper.tex', '\\begin{document}\n\\section{Only sections}\nC.\n\\end{document}\n');
+  assert.deepEqual(ok(tool(root, 'split', 'work/one.tex', 'work/paper.tex')).trim().split('\n'), ['work/01-first.tex', 'work/02-second.tex', 'work/03-paper.tex']);
+  assert.match(get(join(root, 'work/03-paper.tex')), /\\section\{Only sections\}/);
+});
+
+test('split cuts a converted Word file on its level-1 headings, and not on a # in a code block', () => {
+  const root = scratch();
+  put(root, 'work/thesis.md', 'An invented title page.\n\n# Introduction\n\nI.\n\n```\n# not a heading\n```\n\n# Invented Methods {#sec-m .unnumbered}\n\nM.\n\n## A section\n');
+  assert.deepEqual(ok(tool(root, 'split', 'work/thesis.md')).trim().split('\n'), ['work/00-front-matter.qmd', 'work/01-introduction.qmd', 'work/02-invented-methods.qmd']);
+  assert.equal(get(join(root, 'work/00-front-matter.qmd')), 'An invented title page.\n');
+  assert.equal(get(join(root, 'work/01-introduction.qmd')), '# Introduction\n\nI.\n\n```\n# not a heading\n```\n');
+  assert.equal(get(join(root, 'work/02-invented-methods.qmd')), '# Invented Methods {#sec-m .unnumbered}\n\nM.\n\n## A section\n');
+});
+
+test('the skill gives the Word conversion whole too: its input, its output, and the split', () => {
+  const skill = flat(SKILL);
+  for (const needle of [
+    '`pandoc -f docx -t markdown --wrap=none --extract-media=<figures dir> <source file>.docx -o <scratch folder>/<source file>.md`',
+    '`node tools/crossrefs.mjs split <scratch folder>/<source file>.md`',
+  ]) assert.ok(skill.includes(needle), `the skill does not say: ${needle}`);
+});
+
+test('split and finish --report write nothing under raw/, and read nothing private', () => {
+  const root = manuscript();
+  put(root, 'raw/private/main.tex', '\\chapter{SYNTHETIC-SECRET}\n');
+  for (const args of [['split', 'raw/manuscript/main.tex'], ['split', 'raw/private/main.tex']]) {
+    const run = tool(root, ...args);
+    assert.notEqual(run.status, 0, `${args.join(' ')} ran`);
+    assert.ok(!run.stdout.includes('SYNTHETIC-SECRET'));
+  }
+  assert.ok(!existsSync(join(root, 'raw/manuscript/01-invented-methods.tex')));
+  const qmd = put(root, 'work/01.qmd', 'Table 2.\n');
+  assert.notEqual(tool(root, 'finish', '--report', 'raw/manuscript/report.md', qmd).status, 0);
+  assert.ok(!existsSync(join(root, 'raw/manuscript/report.md')));
+});
+
+// "Pandoc's -raw_html may drop a table" was raised in review and never seen.
+// pandoc's Markdown writer turns to raw HTML only when no Markdown table form
+// fits, and grid tables, on in pandoc's markdown, hold spans and paragraphs.
+// The tables a dissertation has that strain the simpler forms come through.
+test('the skill\'s pandoc command (-raw_html) keeps every table, spans and long cells included', needsPandoc, () => {
+  const root = scratch();
+  put(root, 'raw/manuscript/main.tex', String.raw`\documentclass{report}
+\usepackage{multirow,longtable,booktabs}
+\begin{document}
+\chapter{Invented tables}
+\begin{table}
+\caption{Spans}\label{tab:span}
+\begin{tabular}{lcc}
+\toprule
+\multirow{2}{*}{Group} & \multicolumn{2}{c}{Wave} \\
+ & first & second \\
+\midrule
+Alpha & one & two \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}
+\caption{Long cells}\label{tab:long}
+\begin{tabular}{p{3cm}p{3cm}}
+An invented cell long enough to wrap onto lines. & Beta.\\
+Gamma \newline delta & epsilon \\
+\end{tabular}
+\end{table}
+\begin{longtable}{ll}
+\caption{Long table}\label{tab:lt}\\
+zeta & eta \\
+\end{longtable}
+See \ref{tab:span}, \ref{tab:long} and \ref{tab:lt}.
+\end{document}
+`);
+  ok(tool(root, 'prepare', 'work', 'raw/manuscript/main.tex'));
+  const [name] = ok(tool(root, 'split', 'work/main.tex')).trim().split('\n').map((p) => basename(p, '.tex'));
+  const run = spawnSync('pandoc', pandocFor('work', name), { cwd: root, encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  ok(tool(root, 'finish', '--map', 'work/crossrefs.json', `work/${name}.qmd`));
+  const qmd = get(join(root, `work/${name}.qmd`));
+  assert.doesNotMatch(qmd, /<table|<td|\[TABLE\]/i);
+  for (const word of ['Group', 'Wave', 'first', 'second', 'Alpha', 'one', 'two', 'An invented cell', 'Beta', 'Gamma', 'delta', 'epsilon', 'zeta', 'eta']) {
+    assert.ok(qmd.includes(word), `${word} is not in the chapter:\n${qmd}`);
+  }
+  for (const id of ['tbl-span', 'tbl-long', 'tbl-lt']) assert.match(qmd, new RegExp(`\\{#${id}\\}`), id);
+  assert.match(qmd, /See \[-@tbl-span\], \[-@tbl-long\] and \[-@tbl-lt\]\./);
+});
+
 // ── The skill's words ───────────────────────────────────────────────────────
+test('the skill names its scratch folder, which the template never lets be committed', () => {
+  const skill = flat(SKILL);
+  assert.ok(skill.includes('The scratch folder is `.import-scratch/` at the repository root'), 'the skill does not say where the scratch folder is');
+  assert.ok(skill.includes('delete `.import-scratch/`'), 'the skill does not clear the scratch folder away');
+  assert.match(read('.gitignore'), /^\.import-scratch\/$/m, '.gitignore does not list the scratch folder');
+  const ignored = spawnSync('git', ['check-ignore', '-q', '.import-scratch/01-chapter.qmd'], { cwd: REPO });
+  if (ignored.error === undefined && spawnSync('git', ['rev-parse'], { cwd: REPO }).status === 0) {
+    assert.equal(ignored.status, 0, 'git would commit a file in the scratch folder');
+  }
+});
+
+test('the skill gives every command of the conversion whole: the split, and pandoc with its input and output', () => {
+  const skill = flat(SKILL);
+  for (const needle of [
+    '`node tools/crossrefs.mjs split <scratch folder>/<main file name>.tex …`',
+    '`pandoc -f latex -t markdown+raw_tex-raw_html --wrap=none --bibliography=<bib> <scratch folder>/NN-<slug>.tex -o <scratch folder>/NN-<slug>.qmd`',
+  ]) assert.ok(skill.includes(needle), `the skill does not say: ${needle}`);
+  assert.ok(skill.indexOf('crossrefs.mjs prepare') < skill.indexOf('crossrefs.mjs split') && skill.indexOf('crossrefs.mjs split') < skill.indexOf('`pandoc -f latex'), 'the steps are out of order');
+  assert.deepEqual(pandocFor('work', '01-a').slice(-3), ['work/01-a.tex', '-o', 'work/01-a.qmd']);
+});
+
+test('the paragraph /import-manuscript adds to LOCKED.md is called one paragraph, in every file that speaks of it', () => {
+  for (const file of ['AGENTS.md', 'KNOWLEDGE.md']) {
+    assert.ok(flat(file).includes('`/import-manuscript` appends one paragraph to `raw/manuscript/LOCKED.md` naming the working copy it made.'), file);
+  }
+  assert.ok(flat(SKILL).includes('Then **append** one paragraph to `raw/manuscript/LOCKED.md`'), SKILL);
+  for (const file of ['AGENTS.md', 'KNOWLEDGE.md', SKILL, 'raw/README.md', 'README.md']) {
+    assert.doesNotMatch(flat(file), /one sentence to `raw\/manuscript\/LOCKED\.md`/, file);
+  }
+});
 test('the skill runs the tool around pandoc, keeps its list in the report, and never types a number in', () => {
   const skill = flat(SKILL);
   for (const needle of [
     '`node tools/crossrefs.mjs prepare <scratch folder> <main source file> …`',
-    '`node tools/crossrefs.mjs finish --map <scratch folder>/crossrefs.json <every converted file>`',
-    'copy the `## Cross-references` section it prints, whole, into `wiki/analyses/manuscript-import.md`',
+    '`node tools/crossrefs.mjs finish --map <scratch folder>/crossrefs.json --report <scratch folder>/crossrefs-report.md <every converted file>`',
+    '`node tools/crossrefs.mjs finish --report <scratch folder>/crossrefs-report.md <every converted file>`',
+    'copy the `## Cross-references` section of `<scratch folder>/crossrefs-report.md`, whole, into `wiki/analyses/manuscript-import.md`',
     'Never replace a cross-reference, or a `??`, with a number',
     'add each one you find to that section, by name',
     'under `raw/manuscript/`, or in the referenced repository, read where it is',
@@ -548,8 +709,8 @@ test('AGENTS.md draws the line the LOCKED.md sentence draws, and lists the tool'
   assert.match(read('AGENTS.md'), /^\| `tools\/crossrefs\.mjs` \| .*`\/import-manuscript`.* \|$/m);
 });
 
-test("the skill has the import report say that a figure's short caption may be lost", () => {
-  assert.ok(flat(SKILL).includes("Say there too, in one line, that a figure's short caption (`\\caption[…]`) may be lost in the conversion, and that the author should check the figure captions."));
+test("the skill has the import report say that an unlabelled figure's short caption may be lost", () => {
+  assert.ok(flat(SKILL).includes("Say there too, in one line, that the short caption (`\\caption[…]`) of a figure without a label may be lost in the conversion, and that the author should check the figure captions (the section names each labelled one that did not come through)."));
 });
 
 test("raw/private/ is refused wherever it is: a referenced repository's too", () => {

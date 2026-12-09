@@ -163,3 +163,8 @@ raw/private/**
 # The guides are raw/INBOX.md and raw/PRIVATE.md.
 raw/inbox/**
 !raw/inbox/.dataimago-keep
+
+# /import-manuscript's scratch folder: the marked copy of a finished
+# dissertation and its chapters as converted, before they are placed in the
+# book. Never committed; the skill deletes it when the import is done.
+.import-scratch/

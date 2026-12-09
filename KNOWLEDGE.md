@@ -117,7 +117,7 @@ missing `sources:` makes it a guess.
   5. After the author's yes, `/ingest` puts back a version 1.0 file that is missing from `raw/manuscript/`, with `git restore --source=<commit> --worktree -- "raw/manuscript/<file>"`, as git has it, byte for byte. That is not a rewrite of the manuscript, and the AI never commits or stages it.
   6. When the author says, in their own words, that a named file belonged to version 1.0 and was left out, `/ingest` moves that file into `raw/manuscript/` after their yes and appends two lines to the record: `# added <date>: <path> ("<their words>")` and the file's path.
   7. When the author says they meant to remove a version 1.0 file that is missing, `/ingest` replaces its line in the record with `# removed <date>: <path> ("<their words>")`.
-  8. `/import-manuscript` appends one sentence to `raw/manuscript/LOCKED.md` naming the working copy it made.
+  8. `/import-manuscript` appends one paragraph to `raw/manuscript/LOCKED.md` naming the working copy it made.
 
   Beyond these, a skill creates or changes no other file under `raw/`.
 - **Evidence or silence.** A claim you cannot cite to a `raw/` path (and, where
