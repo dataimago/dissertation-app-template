@@ -18,3 +18,4 @@ name: It printed the title of its target, which a Quarto cross-reference cannot 
 lost: The reference itself did not reach any chapter file.
 in-math: It stands inside an equation, where a cross-reference does not work.
 left: It is still written the old way.
+option: It is written with an option in square brackets ([…]), which the conversion does not read.

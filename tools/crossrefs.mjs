@@ -81,6 +81,8 @@ function argument(text, from) {
 function mark(source, state, where) {
   const seen = visible(source);
   const body = seen.indexOf('\\begin{document}');
+  // With cleveref loaded, \vref prints the type word as \cref does.
+  const cleveref = /\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\bcleveref\b/.test(seen.slice(0, Math.max(body, 0)));
   const edits = [];
   const stack = [];
   const footnotes = [];
@@ -135,12 +137,12 @@ function mark(source, state, where) {
 
   const command = new RegExp(
     `\\\\\\\\|\\\\(begin|end)\\{([^}]*)\\}|\\\\(chapter|section|subsection|subsubsection)(?![A-Za-z])|\\\\(caption)(?![A-Za-z])|\\\\(footnote)(?![A-Za-z])`
-    + `|\\\\label\\{([^}]*)\\}|\\\\(${REFERENCE})(?![A-Za-z])\\*?\\s*\\{([^}]*)\\}(?:\\{([^}]*)\\})?|\\\\hyperref\\s*\\[([^\\]]*)\\]`,
+    + `|\\\\label\\{([^}]*)\\}|\\\\(${REFERENCE})(?![A-Za-z])\\*?\\s*(\\[[^\\]]*\\])?\\s*\\{([^}]*)\\}(?:\\{([^}]*)\\})?|\\\\hyperref\\s*\\[([^\\]]*)\\]`,
     'g',
   );
   command.lastIndex = Math.max(body, 0);
   for (let m = command.exec(seen); m; m = command.exec(seen)) {
-    const [all, edge, env, level, caption, footnote, label, ref, first, second, linked] = m;
+    const [all, edge, env, level, caption, footnote, label, ref, option, first, second, linked] = m;
     const at = m.index;
     if (edge === 'begin') {
       const starred = env.endsWith('*');
@@ -183,7 +185,7 @@ function mark(source, state, where) {
       const marker = `zzref${(state.count += 1)}zz`;
       const used = ref.toLowerCase() === 'crefrange' || second === undefined ? all : all.slice(0, all.indexOf('}') + 1);
       edits.push({ at, end: at + used.length, text: `${marker}{}` });
-      state.refs.push({ marker, command: ref, labels: names, ...where(at) });
+      state.refs.push({ marker, command: ref, labels: names, ...(option ? { option } : {}), ...(cleveref ? { cleveref } : {}), ...where(at) });
     } else if (linked !== undefined && !linked.includes('#')) {
       const marker = `zzref${(state.count += 1)}zz`;
       edits.push({ at, end: at + all.length, text: `\\href{\\#${marker}}` });
@@ -373,22 +375,25 @@ const unresolved = (name, why, shown = '??') => `[${shown}]{.unresolved-ref ref=
 const capital = (id) => id[0].toUpperCase() + id.slice(1);
 
 // What one reference command becomes.
-function written(command, names, targets, before, after) {
+function written(command, names, targets, before, after, { option, cleveref } = {}) {
   const kind = command.toLowerCase();
   const one = (name) => {
     const t = targets.get(name);
+    // what an option asks for is not known here, and is not guessed
+    if (option) return unresolved(name, 'option');
     if (['pageref', 'cpageref'].includes(kind)) return unresolved(name, 'page');
     if (kind === 'nameref') return unresolved(name, 'name');
     if (!t?.id) return unresolved(name, t?.why ?? 'no-label');
     if (kind === 'subref') return unresolved(name, 'other');
-    if (['autoref', 'cref', 'crefrange'].includes(kind)) {
-      const id = command[0] === 'C' ? capital(t.id) : t.id;
-      return /[\w@]$/.test(before) || /^[\w:-]/.test(after) ? `[@${id}]` : `@${id}`;
-    }
-    const number = `[-@${t.id}]${/^[([{]/.test(after) ? '<!-- -->' : ''}`;
-    if (kind === 'eqref') return `(${number})`;
     // \vref prints the number and the page: the number follows, the page is named.
-    return kind === 'vref' ? `${number} ${unresolved(name, 'page')}` : number;
+    const page = kind === 'vref' ? ` ${unresolved(name, 'page')}` : '';
+    if (['autoref', 'cref', 'crefrange'].includes(kind) || (kind === 'vref' && cleveref)) {
+      const id = command[0] === 'C' || command === 'Vref' ? capital(t.id) : t.id;
+      return `${/[\w@]$/.test(before) || /^[\w:-]/.test(page ? ' ' : after) ? `[@${id}]` : `@${id}`}${page}`;
+    }
+    const number = `[-@${t.id}]${/^[([{]/.test(page ? ' ' : after) ? '<!-- -->' : ''}`;
+    if (kind === 'eqref') return `(${number})`;
+    return `${number}${page}`;
   };
   const parts = names.map(one);
   if (kind === 'crefrange') return parts.join(' to ');
@@ -464,7 +469,7 @@ function convert(files, map) {
       if (where === 'latex' || /\\[A-Za-z]+\{[^{}]*$/.test(whole.slice(lineStart, at))) {
         return ref.labels.map((name) => (targets.get(name)?.id ? `\\ref{${targets.get(name).id}}` : unresolved(name, targets.get(name)?.why ?? 'no-label'))).join(', ');
       }
-      return written(ref.command, ref.labels, targets, whole.slice(0, at), whole.slice(at + all.length));
+      return written(ref.command, ref.labels, targets, whole.slice(0, at), whole.slice(at + all.length), ref);
     });
     // a reference that reached pandoc unmarked, from a macro of the author's
     file.text = file.text.replace(

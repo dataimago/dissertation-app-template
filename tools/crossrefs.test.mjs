@@ -393,6 +393,55 @@ Last \ref{tab:a}.
   assert.ok(marked.includes('\\ref{tab:code}'), 'a reference inside a listing was marked');
 });
 
+// cleveref's \cref takes no option; one written with one stopped pandoc
+// ("unexpected ["). It is marked, left as ?? and named, never guessed at.
+const OPTION = String.raw`\documentclass{report}
+\usepackage{cleveref}
+\begin{document}
+\begin{table}\caption{Means}\label{tab:a}\begin{tabular}{l}a\end{tabular}\end{table}
+Opt: \cref[x]{tab:a} and \Cref*[y]{tab:a}. Plain: \cref{tab:a}.
+\end{document}
+`;
+
+test('a reference written with an option in square brackets is marked, so it does not reach pandoc', () => {
+  const { marked, map } = prepared(OPTION);
+  assert.ok(!/\\[cC]ref\*?\[/.test(marked), `a reference with an option is left for pandoc:\n${marked}`);
+  assert.deepEqual(map.refs.map((r) => [r.labels, r.option ?? null]), [[['tab:a'], '[x]'], [['tab:a'], '[y]'], [['tab:a'], null]]);
+});
+
+test('pandoc converts a chapter with such a reference, and the reference is left as ?? and named', needsPandoc, () => {
+  const { root } = prepared(OPTION);
+  const run = spawnSync('pandoc', [...pandocArgs, 'work/t.tex', '-o', 'work/01.qmd'], { cwd: root, encoding: 'utf8' });
+  assert.equal(run.status, 0, `pandoc stopped: ${run.stderr}`);
+  const report = ok(tool(root, 'finish', '--map', 'work/crossrefs.json', 'work/01.qmd'));
+  const qmd = get(join(root, 'work/01.qmd'));
+  assert.match(qmd, /Opt: \[\?\?\]\{\.unresolved-ref ref="tab:a" why="option"\} and \[\?\?\]\{\.unresolved-ref ref="tab:a" why="option"\}\. Plain: @tbl-a\./);
+  assert.match(report, /^- `tab:a` in 01\.qmd: .*option in square brackets/m);
+});
+
+// With cleveref, \vref and \Vref print the type word, as \cref and \Cref do
+// (cleveref.sty: \vref is \cref@vref{cref}); without it, varioref's print
+// the number only. Either way the page is named as not given.
+test('\\vref and \\Vref keep the type word when cleveref is loaded, and only then', () => {
+  for (const [preamble, vref, Vref] of [
+    ['\\usepackage{varioref}\n\\usepackage[capitalise]{cleveref}', '@tbl-a', '@Fig-b'],
+    ['\\usepackage{hyperref,varioref,cleveref}', '@tbl-a', '@Fig-b'],
+    ['\\usepackage{varioref}', '[-@tbl-a]', '[-@fig-b]'],
+    ['\\usepackage{varioref}\n% \\usepackage{cleveref}', '[-@tbl-a]', '[-@fig-b]'],
+  ]) {
+    const { root, map } = prepared(`\\documentclass{report}\n${preamble}\n\\begin{document}
+\\begin{table}\\caption{Means}\\label{tab:a}\\end{table}
+\\begin{figure}\\includegraphics{s.png}\\caption{Square}\\label{fig:b}\\end{figure}
+See \\vref{tab:a}. \\Vref{fig:b} shows it.
+\\end{document}\n`);
+    const qmd = put(root, 'work/01.qmd', `: Means ${marker(map, 'tab:a')}\n\n![Square ${marker(map, 'fig:b')}](s.png)\n\nSee ${map.refs[0].marker}{}. ${map.refs[1].marker}{} shows it.\n`);
+    ok(tool(root, 'finish', '--map', 'work/crossrefs.json', qmd));
+    const page = (name) => `\\[\\?\\?\\]\\{\\.unresolved-ref ref="${name}" why="page"\\}`;
+    const esc = (s) => s.replace(/[[\]-]/g, '\\$&');
+    assert.match(get(qmd), new RegExp(`See ${esc(vref)} ${page('tab:a')}\\. ${esc(Vref)} ${page('fig:b')} shows it\\.`), preamble);
+  }
+});
+
 // ── The skill's words ───────────────────────────────────────────────────────
 test('the skill runs the tool around pandoc, keeps its list in the report, and never types a number in', () => {
   const skill = flat(SKILL);
