@@ -19,3 +19,5 @@ lost: The reference itself did not reach any chapter file.
 in-math: It stands inside an equation, where a cross-reference does not work.
 left: It is still written the old way.
 option: It is written with an option in square brackets ([…]), which the conversion does not read.
+short-heading: Short captions not carried
+short-intro: These short captions (`\caption[…]`, the words a list of figures or tables shows) did not come through. A figure's goes after its label, as `{#fig-… fig-scap="…"}`. Quarto reads no short caption on a table, so a table's list entry shows its full caption.

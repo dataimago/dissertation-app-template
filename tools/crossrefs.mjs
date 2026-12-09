@@ -101,7 +101,7 @@ function mark(source, state, where) {
       let id = `${PREFIX[kind]}-${slug}`;
       for (let n = 2; state.ids.has(id); n += 1) id = `${PREFIX[kind]}-${slug}-${n}`;
       state.ids.add(id);
-      owner.target = { id, kind, marker: `zzlbl${(state.count += 1)}zz` };
+      owner.target = { id, kind, marker: `zzlbl${(state.count += 1)}zz`, ...(owner.short ? { short: owner.short } : {}) };
       insert(at, ` ${owner.target.marker} `);
     }
     give(name, owner.target);
@@ -162,7 +162,9 @@ function mark(source, state, where) {
     } else if (caption) {
       const title = argument(seen, at + all.length);
       const float = [...stack].reverse().find((f) => f.float);
-      if (title && float) float.captions.push({ open: title.open, close: title.close });
+      // the [short caption], which pandoc 3.10 does not write for a figure, nor any pandoc for a table
+      const short = /^\*?\s*\[((?:[^\][]|\[[^\]]*\])*)\]/.exec(source.slice(at + all.length, title?.open))?.[1].trim();
+      if (title && float) float.captions.push({ open: title.open, close: title.close, ...(short ? { short } : {}) });
     } else if (footnote) {
       const text = argument(seen, at + all.length);
       if (text) footnotes.push(text);
@@ -322,8 +324,16 @@ const strip = (s, marker) => s.replace(new RegExp(`[ \\t\\u00a0]*${marker}(\\{\\
 
 // Put one label on its target, in the form Quarto reads; null when the file
 // does not hold the target in a form that can carry it.
-function place(text, { id, kind, marker }) {
+// A short caption the conversion did not keep goes in Quarto's fig-scap when
+// it is plain words; one written in LaTeX, and a table's, which Quarto has no
+// place for, go in `notes` for the report.
+const scap = (short) => `fig-scap="${short.replace(/["\\]/g, '\\$&')}"`;
+const plainWords = (short) => !/[\\{}$%&#^_~]/.test(short);
+
+function place(text, { id, kind, marker, short }, notes = []) {
   if (!text.includes(marker)) return null;
+  const lost = () => notes.push(short);
+  const fromSource = () => (short && plainWords(short) ? ` ${scap(short)}` : (short && lost(), ''));
   const lines = text.split('\n');
   const i = lines.findIndex((l) => l.includes(marker));
   if (kind === 'sec' && /^#{1,6} /.test(lines[i])) {
@@ -335,12 +345,14 @@ function place(text, { id, kind, marker }) {
   }
   if (kind === 'tbl' && /^\s*(Table)?: /.test(lines[i])) {
     lines[i] = `${strip(lines[i], marker)} {#${id}}`;
+    if (short) lost();
     return lines.join('\n');
   }
   if (kind === 'fig') {
     const image = /^(\s*!\[.*\]\([^)]*\))(\{.*\})?\s*$/.exec(lines[i]);
     if (image) {
-      lines[i] = `${strip(image[1], marker)}{#${id}${image[2] ? ` ${image[2].slice(1, -1)}` : ''}}`;
+      const kept = image[2] ? ` ${image[2].slice(1, -1)}` : '';
+      lines[i] = `${strip(image[1], marker)}{#${id}${kept}${/fig-scap=/.test(kept) ? '' : fromSource()}}`;
       return lines.join('\n');
     }
     // pandoc's other form: a figure block holding a caption block
@@ -349,8 +361,8 @@ function place(text, { id, kind, marker }) {
     const out = text.replace(block, (all, fence, content, attributes, caption) => {
       if (!caption.includes(marker)) return all;
       placed = true;
-      const short = /short-caption=("(?:\\.|[^"\\])*")/.exec(attributes ?? '');
-      return `${fence} {#${id}${short ? ` fig-scap=${short[1]}` : ''}}\n${content}\n${strip(caption, marker)}\n${fence}`;
+      const written = /short-caption=("(?:\\.|[^"\\])*")/.exec(attributes ?? '');
+      return `${fence} {#${id}${written ? ` fig-scap=${written[1]}` : fromSource()}}\n${content}\n${strip(caption, marker)}\n${fence}`;
     });
     return placed ? out : null;
   }
@@ -430,13 +442,16 @@ const spanAt = (list, i) => list.find((s) => s.start <= i && i < s.end)?.type;
 function convert(files, map) {
   const targets = new Map(Object.entries(map.labels));
   const placed = new Map(); // marker → whether the target got its label
-  for (const label of targets.values()) {
+  const shorts = [];
+  for (const [name, label] of targets) {
     if (!label.marker || placed.get(label.marker)) continue;
     for (const file of files) {
-      const out = place(file.text, label);
+      const notes = [];
+      const out = place(file.text, label, notes);
       if (out !== null) {
         file.text = out;
         placed.set(label.marker, true);
+        for (const short of notes) shorts.push({ name, file: file.name, short });
         break;
       }
     }
@@ -480,7 +495,7 @@ function convert(files, map) {
   }
   const lost = map.refs.filter((r) => !reached.has(r.marker))
     .flatMap((r) => r.labels.map((name) => ({ name, why: 'lost', file: `${r.file}, line ${r.line}` })));
-  return [...math, ...lost];
+  return { extra: [...math, ...lost], shorts };
 }
 
 // ── The report ──────────────────────────────────────────────────────────────
@@ -507,7 +522,7 @@ function around(text, at, length) {
   return `\`${words.trim()}\``;
 }
 
-function report(files, extra, missing) {
+function report(files, { extra = [], shorts = [] }, missing) {
   let live = 0;
   const unconverted = [];
   const typed = [];
@@ -531,6 +546,9 @@ function report(files, extra, missing) {
   list(COPY['unconverted-heading'], COPY['unconverted-intro'], [...unconverted, ...extra]
     .map((u) => `- \`${u.name}\` in ${u.file}${u.near ? `: ${u.near}` : ''}. ${COPY[u.why] ?? COPY.other}`));
   list(COPY['typed-heading'], COPY['typed-intro'], typed);
+  if (shorts.length) {
+    lines.push(`### ${COPY['short-heading']}`, '', COPY['short-intro'], '', ...shorts.map((s) => `- \`${s.name}\` in ${s.file}: \`${s.short.replace(/`/g, '')}\``), '');
+  }
   if (missing.length) lines.push(`### ${COPY['inputs-heading']}`, '', ...missing.map((m) => `- \`${m}\``), '');
   return lines.join('\n');
 }
@@ -540,9 +558,9 @@ function finish(mapPath, paths) {
   const map = mapPath ? JSON.parse(readFileSync(mapPath, 'utf8')) : { labels: {}, refs: [], missing: [] };
   const files = paths.map((path) => ({ path, name: basename(path), text: readFileSync(path, 'utf8') }));
   const before = files.map((f) => f.text);
-  const extra = mapPath ? convert(files, map) : [];
+  const found = mapPath ? convert(files, map) : {};
   files.forEach((f, i) => { if (f.text !== before[i]) writeFileSync(f.path, f.text); });
-  console.log(report(files, extra, map.missing));
+  console.log(report(files, found, map.missing));
 }
 
 // ── Command line ────────────────────────────────────────────────────────────

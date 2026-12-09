@@ -122,7 +122,7 @@ function assertImported({ report, methods, results }) {
   // heading, figure and equation carry the labels the references name
   assert.match(methods, /^# Invented methods \{#sec-methods\}$/m);
   assert.match(methods, /^## Sampling \{#sec-sampling\}$/m);
-  assert.match(methods, /\{#fig-a-square[ }]/);
+  assert.match(methods, /\{#fig-a-square[^}]* fig-scap="Short"\}/, "the figure's short caption is lost");
   assert.match(methods, /\$\$ \{#eq-line\}/);
   assert.ok(!/\\begin\{equation\}/.test(methods), 'a labelled equation is still wrapped in its LaTeX environment');
   // across chapters, with the author's own words kept
@@ -391,6 +391,59 @@ Last \ref{tab:a}.
   assert.equal(map.labels['tab:a'].id, 'tbl-a');
   assert.deepEqual(map.refs.map((r) => r.labels[0]), ['tab:a', 'tab:a', 'tab:a']);
   assert.ok(marked.includes('\\ref{tab:code}'), 'a reference inside a listing was marked');
+});
+
+// pandoc 3.10 writes a captioned figure as an image line and drops its short
+// caption; 3.1 wrote it on the caption block. Neither writes a table's.
+test("a figure's short caption comes through in Quarto's fig-scap, whichever form pandoc wrote; one that cannot is named", () => {
+  const { root, map } = prepared(String.raw`\begin{figure}\includegraphics{s.png}\caption[Short one]{A square}\label{fig:image}\end{figure}
+\begin{figure}\includegraphics{t.png}\caption[Say "two"]{Two}\label{fig:block}\end{figure}
+\begin{figure}\includegraphics{u.png}\caption[Kept]{Three}\label{fig:kept}\end{figure}
+\begin{figure}\includegraphics{v.png}\caption[With $x$]{Four}\label{fig:math}\end{figure}
+\begin{table}\caption[Short means]{Means}\label{tab:means}\end{table}
+\begin{figure}\includegraphics{w.png}\caption{No short}\label{fig:plain}\end{figure}
+`);
+  assert.equal(map.labels['fig:image'].short, 'Short one');
+  const qmd = put(root, 'work/01.qmd', `![A square ${marker(map, 'fig:image')}](s.png)
+
+::: figure
+![image](t.png)
+
+::: caption
+Two ${marker(map, 'fig:block')}
+:::
+:::
+
+::: figure
+![image](u.png)
+
+::: {.caption short-caption="Kept by pandoc"}
+Three ${marker(map, 'fig:kept')}
+:::
+:::
+
+![Four ${marker(map, 'fig:math')}](v.png)
+
+  ---
+  a
+  ---
+
+  : Means ${marker(map, 'tab:means')}
+
+![No short ${marker(map, 'fig:plain')}](w.png)
+`);
+  const report = ok(tool(root, 'finish', '--map', 'work/crossrefs.json', qmd));
+  const text = get(qmd);
+  assert.match(text, /^!\[A square\]\(s\.png\)\{#fig-image fig-scap="Short one"\}$/m);
+  assert.match(text, /^::: \{#fig-block fig-scap="Say \\"two\\""\}$/m);
+  assert.match(text, /^::: \{#fig-kept fig-scap="Kept by pandoc"\}$/m);
+  assert.match(text, /^!\[Four\]\(v\.png\)\{#fig-math\}$/m);
+  assert.match(text, /^!\[No short\]\(w\.png\)\{#fig-plain\}$/m);
+  assert.match(text, /: Means \{#tbl-means\}/);
+  assert.match(report, /^### Short captions not carried$/m);
+  assert.match(report, /^- `fig:math` in 01\.qmd: `With \$x\$`$/m);
+  assert.match(report, /^- `tab:means` in 01\.qmd: `Short means`$/m);
+  assert.ok(!/`fig:(image|block|kept|plain)`/.test(report), report);
 });
 
 // cleveref's \cref takes no option; one written with one stopped pandoc
