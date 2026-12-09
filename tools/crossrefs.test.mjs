@@ -554,6 +554,28 @@ test('split cuts a converted Word file on its level-1 headings, and not on a # i
   assert.equal(get(join(root, 'work/02-invented-methods.qmd')), '# Invented Methods {#sec-m .unnumbered}\n\nM.\n\n## A section\n');
 });
 
+// Review round 2.
+test('a short caption written over two lines comes through on one, inside its figure\'s attributes', () => {
+  const { root, map } = prepared('\\begin{figure}\\includegraphics{s.png}\\caption[First line\n  second line]{A square}\\label{fig:wrapped}\\end{figure}\n');
+  const qmd = put(root, 'work/01.qmd', `![A square ${marker(map, 'fig:wrapped')}](s.png)\n`);
+  ok(tool(root, 'finish', '--map', 'work/crossrefs.json', qmd));
+  assert.equal(get(qmd), '![A square](s.png){#fig-wrapped fig-scap="First line second line"}\n');
+});
+
+test('a subfile with no \\end{document} is read to its end, not copied empty', () => {
+  const root = scratch();
+  put(root, 'src/main.tex', '\\begin{document}\n\\subfile{one}\n\\end{document}\n');
+  put(root, 'src/one.tex', '\\documentclass[main]{subfiles}\n\\begin{document}\n\\chapter{One}\nUNENDED-BODY\n');
+  ok(tool(root, 'prepare', 'work', 'src/main.tex'));
+  assert.ok(get(join(root, 'work/main.tex')).includes('UNENDED-BODY'), 'the subfile came through empty');
+});
+
+test('the skill does not say a Word appendix is already named as §3 places it', () => {
+  const skill = flat(SKILL);
+  assert.ok(!skill.includes('writes `00-front-matter.qmd` and `NN-<slug>.qmd` beside it, named as §3 places them'), 'the old sentence is there');
+  assert.ok(skill.includes('rename an appendix among them to `9N-<slug>.qmd`, as §3 places it'), 'the skill does not say to rename a Word appendix');
+});
+
 // Review round 1: a converted Word file may open with a horizontal rule.
 test('split does not take two horizontal rules at the top of a Word file for front matter that hides a heading', () => {
   const root = scratch();

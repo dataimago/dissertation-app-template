@@ -115,8 +115,9 @@ missing; if it holds files from an earlier run, empty it first.
   figures are placed with the bibliography after §3), then split it on its
   level-1 headings:
   `node tools/crossrefs.mjs split <scratch folder>/<source file>.md`, which
-  writes `00-front-matter.qmd` and `NN-<slug>.qmd` beside it, named as §3
-  places them, and prints their paths.
+  writes `00-front-matter.qmd` and `NN-<slug>.qmd` beside it and prints their
+  paths. A Word file marks no appendix, so rename an appendix among them to
+  `9N-<slug>.qmd`, as §3 places it.
 - **Then the references, for every source.** After a LaTeX or knitr conversion,
   once, with all the chapter and front-matter files together (a reference may
   point into another chapter):

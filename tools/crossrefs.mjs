@@ -169,7 +169,7 @@ function mark(source, state, where) {
       const title = argument(seen, at + all.length);
       const float = [...stack].reverse().find((f) => f.float);
       // the [short caption], which pandoc 3.10 does not write for a figure, nor any pandoc for a table
-      const short = /^\*?\s*\[((?:[^\][]|\[[^\]]*\])*)\]/.exec(source.slice(at + all.length, title?.open))?.[1].trim();
+      const short = /^\*?\s*\[((?:[^\][]|\[[^\]]*\])*)\]/.exec(source.slice(at + all.length, title?.open))?.[1].replace(/\s+/g, ' ').trim();
       if (title && float) float.captions.push({ open: title.open, close: title.close, ...(short ? { short } : {}) });
     } else if (footnote) {
       const text = argument(seen, at + all.length);
@@ -267,7 +267,8 @@ function inlined(path, file, top, state, base = top, open = new Set(), body = fa
   // a subfile's own preamble is not the book's
   const begin = body ? seen.indexOf('\\begin{document}') : -1;
   const from = begin < 0 ? 0 : begin + '\\begin{document}'.length;
-  const end = begin < 0 ? text.length : Math.max(seen.indexOf('\\end{document}', from), from);
+  const close = begin < 0 ? -1 : seen.indexOf('\\end{document}', from);
+  const end = close < 0 ? text.length : close;
   let done = from;
   const bases = [dirname(path), base, top, process.cwd(), state.folder];
   const own = (a, b) => pieces.push({ text: withoutPrivate(text.slice(a, b), bases, state), file, line: text.slice(0, a).split('\n').length });
