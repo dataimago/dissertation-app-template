@@ -820,6 +820,31 @@ test('no spelling of a private path stays in the copy, for any command pandoc fo
   for (const name of ['chapters/one', 'chapters/two']) assert.ok(report.includes(`- \`${name}\``), `${name} is not listed`);
 });
 
+test('a subfile ends where LaTeX ends it: at its first \\end{document} in ordinary text, and not at one shown in a listing, a \\verb or a comment', () => {
+  const root = scratch();
+  put(root, 'src/main.tex', '\\documentclass{report}\n\\usepackage{subfiles}\n\\begin{document}\n\\subfile{chapters/one}\n\\end{document}\n');
+  put(root, 'src/chapters/one.tex', [
+    '\\documentclass[../main.tex]{subfiles}',
+    '\\begin{document}',
+    '\\chapter{One}',
+    '% a comment that says \\end{document}',
+    '\\begin{verbatim}',
+    '\\end{document}',
+    '\\end{verbatim}',
+    'Write \\verb|\\end{document}| last.',
+    'KEPT-AFTER-THE-LISTING',
+    '\\end{document}',
+    'NOT-READ-BY-LATEX',
+    '\\end{document}',
+    '',
+  ].join('\n'));
+  ok(tool(root, 'prepare', 'work', 'src/main.tex'));
+  const marked = get(join(root, 'work/main.tex'));
+  assert.ok(marked.includes('KEPT-AFTER-THE-LISTING'), `the subfile was cut at an \\end{document} LaTeX does not read as one:\n${marked}`);
+  // LaTeX stops reading a subfile at the first real \end{document}; what follows it was never in the author's PDF
+  assert.ok(!marked.includes('NOT-READ-BY-LATEX'), 'text after the subfile ended is in the copy');
+});
+
 test('a chapter pulled in by \\subfile or \\import is in the copy, its body only, and its references are placed where the author wrote them', () => {
   const root = scratch();
   put(root, 'src/main.tex', '\\documentclass{report}\n\\usepackage{subfiles,import}\n\\begin{document}\n\\subfile{chapters/one}\n\\import{parts/}{two}\n\\end{document}\n');

@@ -267,6 +267,8 @@ function inlined(path, file, top, state, base = top, open = new Set(), body = fa
   // a subfile's own preamble is not the book's
   const begin = body ? seen.indexOf('\\begin{document}') : -1;
   const from = begin < 0 ? 0 : begin + '\\begin{document}'.length;
+  // the first one LaTeX reads as one (not in a listing, a \verb or a comment): LaTeX
+  // stops reading the subfile there, so what follows was never in the author's PDF
   const close = begin < 0 ? -1 : seen.indexOf('\\end{document}', from);
   const end = close < 0 ? text.length : close;
   let done = from;
