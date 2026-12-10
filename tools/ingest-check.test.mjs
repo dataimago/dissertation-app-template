@@ -712,7 +712,7 @@ test('both manuals list every write the skills make under raw/, and when, in the
     'puts back a version 1.0 file that is missing from `raw/manuscript/`', // a missing file back
     'belonged to version 1.0 and was left out', '`# added <date>: <path> ("<their words>")`', // a left-out file in
     '`# removed <date>: <path> ("<their words>")`', // a removal recorded
-    'appends one sentence to `raw/manuscript/LOCKED.md`', // /import-manuscript
+    'appends one paragraph to `raw/manuscript/LOCKED.md`', // /import-manuscript
   ]) assert.ok(agents.includes(needle), `the list of writes does not say: ${needle}`);
 });
 

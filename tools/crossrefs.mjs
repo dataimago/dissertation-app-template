@@ -5,15 +5,21 @@
 // drops \cref, \pageref and others without a word. So:
 //
 //   node tools/crossrefs.mjs prepare <folder> <main.tex> ...
-//       writes to <folder> a copy of each source, its \input and \include
-//       files inside it, with every reference and label replaced by a marker
-//       pandoc carries through, and <folder>/crossrefs.json
-//   node tools/crossrefs.mjs finish [--map <folder>/crossrefs.json] <file> ...
+//       writes to <folder> a copy of each source, with the files its \input,
+//       \include, \subfile and \import pull in inside it, every reference and
+//       label replaced by a marker pandoc carries through, and
+//       <folder>/crossrefs.json
+//   node tools/crossrefs.mjs split <folder>/<main.tex> ...
+//       writes beside each copy one file per chapter, named as the chapter
+//       will be placed (00-front-matter, NN-<slug>, 9N-<slug> for an
+//       appendix), and prints their paths
+//   node tools/crossrefs.mjs finish [--map <folder>/crossrefs.json] [--report <file>] <file> ...
 //       rewrites the converted files: a label goes on its table, figure,
 //       equation or heading in Quarto's form, and a reference to it becomes a
 //       Quarto cross-reference. Any other reference becomes a visible ??.
-//       Prints the "Cross-references" section of the import report.
-//       Without --map (Word, PDF, Markdown sources) it only reports.
+//       Prints the "Cross-references" section of the import report, and
+//       keeps it in the --report file. Without --map (Word, PDF, Markdown
+//       sources) it only reports.
 //
 // A reference is converted only when its target was seen to get the label. It
 // writes nothing under raw/. Needs Node.js only.
@@ -81,6 +87,8 @@ function argument(text, from) {
 function mark(source, state, where) {
   const seen = visible(source);
   const body = seen.indexOf('\\begin{document}');
+  // With cleveref loaded, \vref prints the type word as \cref does.
+  const cleveref = /\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\bcleveref\b/.test(seen.slice(0, Math.max(body, 0)));
   const edits = [];
   const stack = [];
   const footnotes = [];
@@ -99,7 +107,7 @@ function mark(source, state, where) {
       let id = `${PREFIX[kind]}-${slug}`;
       for (let n = 2; state.ids.has(id); n += 1) id = `${PREFIX[kind]}-${slug}-${n}`;
       state.ids.add(id);
-      owner.target = { id, kind, marker: `zzlbl${(state.count += 1)}zz` };
+      owner.target = { id, kind, marker: `zzlbl${(state.count += 1)}zz`, ...(owner.short ? { short: owner.short } : {}) };
       insert(at, ` ${owner.target.marker} `);
     }
     give(name, owner.target);
@@ -135,12 +143,12 @@ function mark(source, state, where) {
 
   const command = new RegExp(
     `\\\\\\\\|\\\\(begin|end)\\{([^}]*)\\}|\\\\(chapter|section|subsection|subsubsection)(?![A-Za-z])|\\\\(caption)(?![A-Za-z])|\\\\(footnote)(?![A-Za-z])`
-    + `|\\\\label\\{([^}]*)\\}|\\\\(${REFERENCE})(?![A-Za-z])\\*?\\s*\\{([^}]*)\\}(?:\\{([^}]*)\\})?|\\\\hyperref\\s*\\[([^\\]]*)\\]`,
+    + `|\\\\label\\{([^}]*)\\}|\\\\(${REFERENCE})(?![A-Za-z])\\*?\\s*((?:\\[[^\\]]*\\]\\s*){1,2})?\\{([^}]*)\\}(?:\\{([^}]*)\\})?|\\\\hyperref\\s*\\[([^\\]]*)\\]`,
     'g',
   );
   command.lastIndex = Math.max(body, 0);
   for (let m = command.exec(seen); m; m = command.exec(seen)) {
-    const [all, edge, env, level, caption, footnote, label, ref, first, second, linked] = m;
+    const [all, edge, env, level, caption, footnote, label, ref, option, first, second, linked] = m;
     const at = m.index;
     if (edge === 'begin') {
       const starred = env.endsWith('*');
@@ -160,7 +168,9 @@ function mark(source, state, where) {
     } else if (caption) {
       const title = argument(seen, at + all.length);
       const float = [...stack].reverse().find((f) => f.float);
-      if (title && float) float.captions.push({ open: title.open, close: title.close });
+      // the [short caption], which pandoc 3.10 does not write for a figure, nor any pandoc for a table
+      const short = /^\*?\s*\[((?:[^\][]|\[[^\]]*\])*)\]/.exec(source.slice(at + all.length, title?.open))?.[1].replace(/\s+/g, ' ').trim();
+      if (title && float) float.captions.push({ open: title.open, close: title.close, ...(short ? { short } : {}) });
     } else if (footnote) {
       const text = argument(seen, at + all.length);
       if (text) footnotes.push(text);
@@ -183,7 +193,7 @@ function mark(source, state, where) {
       const marker = `zzref${(state.count += 1)}zz`;
       const used = ref.toLowerCase() === 'crefrange' || second === undefined ? all : all.slice(0, all.indexOf('}') + 1);
       edits.push({ at, end: at + used.length, text: `${marker}{}` });
-      state.refs.push({ marker, command: ref, labels: names, ...where(at) });
+      state.refs.push({ marker, command: ref, labels: names, ...(option ? { option } : {}), ...(cleveref ? { cleveref } : {}), ...where(at) });
     } else if (linked !== undefined && !linked.includes('#')) {
       const marker = `zzref${(state.count += 1)}zz`;
       edits.push({ at, end: at + all.length, text: `\\href{\\#${marker}}` });
@@ -235,26 +245,58 @@ const withoutPrivate = (text, bases, state) => text.replace(
   },
 );
 
-// \input and \include, followed within the main file's folder. The text comes
-// back in pieces, each with the file and line it was written on.
-function inlined(path, file, top, state, open = new Set()) {
+// The commands that pull a file's text in where they stand: \input and
+// \include; the subfiles package's \subfile, whose file is a document of its
+// own (only its body is read); and the import package's, which name a folder
+// and a file, \import's from the main file's folder and \subimport's from the
+// folder of the file it stands in, which the \input in the file read then
+// follow.
+const PULL = new RegExp(
+  '\\\\(input|include|subfile|subfileinclude)(?![A-Za-z])\\*?\\s*(?:\\{([^{}]*)\\}|([^\\s{}\\\\#%]+))'
+  + '|\\\\(import|inputfrom|includefrom|subimport|subinputfrom|subincludefrom)(?![A-Za-z])\\*?\\s*\\{([^{}]*)\\}\\s*\\{([^{}]*)\\}',
+  'g',
+);
+
+// Every file these pull in, followed within the main file's folder and under
+// the same guard. The text comes back in pieces, each with the file and line
+// it was written on.
+function inlined(path, file, top, state, base = top, open = new Set(), body = false) {
   const text = readFileSync(path, 'utf8');
   const seen = visible(text);
   const pieces = [];
-  let done = 0;
-  const bases = [dirname(path), top, process.cwd(), state.folder];
-  const own = (from, to) => pieces.push({ text: withoutPrivate(text.slice(from, to), bases, state), file, line: text.slice(0, from).split('\n').length });
-  for (const m of seen.matchAll(/\\(?:input|include)(?![A-Za-z])\s*(?:\{([^}#]*)\}|([^\s{}\\#%]+))/g)) {
-    const name = (m[1] ?? m[2]).trim();
-    const found = [name, `${name}.tex`].map((n) => resolve(top, n))
+  // a subfile's own preamble is not the book's
+  const begin = body ? seen.indexOf('\\begin{document}') : -1;
+  const from = begin < 0 ? 0 : begin + '\\begin{document}'.length;
+  // the first one LaTeX reads as one (not in a listing, a \verb or a comment): LaTeX
+  // stops reading the subfile there, so what follows was never in the author's PDF
+  const close = begin < 0 ? -1 : seen.indexOf('\\end{document}', from);
+  const end = close < 0 ? text.length : close;
+  let done = from;
+  const bases = [dirname(path), base, top, process.cwd(), state.folder];
+  const own = (a, b) => pieces.push({ text: withoutPrivate(text.slice(a, b), bases, state), file, line: text.slice(0, a).split('\n').length });
+  for (const m of seen.slice(0, end).matchAll(PULL)) {
+    if (m.index < from) continue;
+    const [, one, braced, bare, two, folder, last] = m;
+    const into = two ? resolve(two.startsWith('sub') ? base : top, folder.trim()) : base;
+    const leaf = two ? last.trim() : (braced ?? bare).trim();
+    const name = two ? `${folder.trim().replace(/\/?$/, '/')}${leaf}` : leaf;
+    // one built from a macro cannot be worked out here
+    // an \input searches the folder it was read from, then the main file's
+    const folders = two || one.startsWith('subfile') || into === top ? [into] : [into, top];
+    const found = /[\\#]/.test(`${name}`) ? undefined : folders.flatMap((f) => [leaf, `${leaf}.tex`].map((n) => resolve(f, n)))
       .find((p) => p.startsWith(top + sep) && /\.(tex|rnw)$/i.test(p) && mayRead(p, top));
     // What is not read here is taken out of the copy: pandoc would follow it.
     own(done, m.index);
     done = m.index + m[0].length;
     if (!found) state.missing.push(name);
-    else if (!open.has(found)) pieces.push(...inlined(found, relative(top, found), top, state, new Set([...open, found])));
+    else if (!open.has(found)) {
+      // a subfile is \subimport-ed from its own folder (subfiles.sty); the
+      // import package's commands, \inputfrom and the rest included, move to theirs
+      const subfile = one?.startsWith('subfile');
+      pieces.push(...inlined(found, relative(top, found), top, state, two ? into : subfile ? dirname(found) : base, new Set([...open, found]), subfile));
+    }
   }
-  own(done, text.length);
+  own(done, end);
   return pieces;
 }
 
@@ -296,8 +338,16 @@ const strip = (s, marker) => s.replace(new RegExp(`[ \\t\\u00a0]*${marker}(\\{\\
 
 // Put one label on its target, in the form Quarto reads; null when the file
 // does not hold the target in a form that can carry it.
-function place(text, { id, kind, marker }) {
+// A short caption the conversion did not keep goes in Quarto's fig-scap when
+// it is plain words; one written in LaTeX, and a table's, which Quarto has no
+// place for, go in `notes` for the report.
+const scap = (short) => `fig-scap="${short.replace(/["\\]/g, '\\$&')}"`;
+const plainWords = (short) => !/[\\{}$%&#^_~]/.test(short);
+
+function place(text, { id, kind, marker, short }, notes = []) {
   if (!text.includes(marker)) return null;
+  const lost = () => notes.push(short);
+  const fromSource = () => (short && plainWords(short) ? ` ${scap(short)}` : (short && lost(), ''));
   const lines = text.split('\n');
   const i = lines.findIndex((l) => l.includes(marker));
   if (kind === 'sec' && /^#{1,6} /.test(lines[i])) {
@@ -309,12 +359,14 @@ function place(text, { id, kind, marker }) {
   }
   if (kind === 'tbl' && /^\s*(Table)?: /.test(lines[i])) {
     lines[i] = `${strip(lines[i], marker)} {#${id}}`;
+    if (short) lost();
     return lines.join('\n');
   }
   if (kind === 'fig') {
     const image = /^(\s*!\[.*\]\([^)]*\))(\{.*\})?\s*$/.exec(lines[i]);
     if (image) {
-      lines[i] = `${strip(image[1], marker)}{#${id}${image[2] ? ` ${image[2].slice(1, -1)}` : ''}}`;
+      const kept = image[2] ? ` ${image[2].slice(1, -1)}` : '';
+      lines[i] = `${strip(image[1], marker)}{#${id}${kept}${/fig-scap=/.test(kept) ? '' : fromSource()}}`;
       return lines.join('\n');
     }
     // pandoc's other form: a figure block holding a caption block
@@ -323,8 +375,8 @@ function place(text, { id, kind, marker }) {
     const out = text.replace(block, (all, fence, content, attributes, caption) => {
       if (!caption.includes(marker)) return all;
       placed = true;
-      const short = /short-caption=("(?:\\.|[^"\\])*")/.exec(attributes ?? '');
-      return `${fence} {#${id}${short ? ` fig-scap=${short[1]}` : ''}}\n${content}\n${strip(caption, marker)}\n${fence}`;
+      const written = /short-caption=("(?:\\.|[^"\\])*")/.exec(attributes ?? '');
+      return `${fence} {#${id}${written ? ` fig-scap=${written[1]}` : fromSource()}}\n${content}\n${strip(caption, marker)}\n${fence}`;
     });
     return placed ? out : null;
   }
@@ -349,22 +401,25 @@ const unresolved = (name, why, shown = '??') => `[${shown}]{.unresolved-ref ref=
 const capital = (id) => id[0].toUpperCase() + id.slice(1);
 
 // What one reference command becomes.
-function written(command, names, targets, before, after) {
+function written(command, names, targets, before, after, { option, cleveref } = {}) {
   const kind = command.toLowerCase();
   const one = (name) => {
     const t = targets.get(name);
+    // what an option asks for is not known here, and is not guessed
+    if (option) return unresolved(name, 'option');
     if (['pageref', 'cpageref'].includes(kind)) return unresolved(name, 'page');
     if (kind === 'nameref') return unresolved(name, 'name');
     if (!t?.id) return unresolved(name, t?.why ?? 'no-label');
     if (kind === 'subref') return unresolved(name, 'other');
-    if (['autoref', 'cref', 'crefrange'].includes(kind)) {
-      const id = command[0] === 'C' ? capital(t.id) : t.id;
-      return /[\w@]$/.test(before) || /^[\w:-]/.test(after) ? `[@${id}]` : `@${id}`;
-    }
-    const number = `[-@${t.id}]${/^[([{]/.test(after) ? '<!-- -->' : ''}`;
-    if (kind === 'eqref') return `(${number})`;
     // \vref prints the number and the page: the number follows, the page is named.
-    return kind === 'vref' ? `${number} ${unresolved(name, 'page')}` : number;
+    const page = kind === 'vref' ? ` ${unresolved(name, 'page')}` : '';
+    if (['autoref', 'cref', 'crefrange'].includes(kind) || (kind === 'vref' && cleveref)) {
+      const id = command[0] === 'C' || command === 'Vref' ? capital(t.id) : t.id;
+      return `${/[\w@]$/.test(before) || /^[\w:-]/.test(page ? ' ' : after) ? `[@${id}]` : `@${id}`}${page}`;
+    }
+    const number = `[-@${t.id}]${/^[([{]/.test(page ? ' ' : after) ? '<!-- -->' : ''}`;
+    if (kind === 'eqref') return `(${number})`;
+    return `${number}${page}`;
   };
   const parts = names.map(one);
   if (kind === 'crefrange') return parts.join(' to ');
@@ -401,13 +456,16 @@ const spanAt = (list, i) => list.find((s) => s.start <= i && i < s.end)?.type;
 function convert(files, map) {
   const targets = new Map(Object.entries(map.labels));
   const placed = new Map(); // marker → whether the target got its label
-  for (const label of targets.values()) {
+  const shorts = [];
+  for (const [name, label] of targets) {
     if (!label.marker || placed.get(label.marker)) continue;
     for (const file of files) {
-      const out = place(file.text, label);
+      const notes = [];
+      const out = place(file.text, label, notes);
       if (out !== null) {
         file.text = out;
         placed.set(label.marker, true);
+        for (const short of notes) shorts.push({ name, file: file.name, short });
         break;
       }
     }
@@ -440,7 +498,7 @@ function convert(files, map) {
       if (where === 'latex' || /\\[A-Za-z]+\{[^{}]*$/.test(whole.slice(lineStart, at))) {
         return ref.labels.map((name) => (targets.get(name)?.id ? `\\ref{${targets.get(name).id}}` : unresolved(name, targets.get(name)?.why ?? 'no-label'))).join(', ');
       }
-      return written(ref.command, ref.labels, targets, whole.slice(0, at), whole.slice(at + all.length));
+      return written(ref.command, ref.labels, targets, whole.slice(0, at), whole.slice(at + all.length), ref);
     });
     // a reference that reached pandoc unmarked, from a macro of the author's
     file.text = file.text.replace(
@@ -451,7 +509,7 @@ function convert(files, map) {
   }
   const lost = map.refs.filter((r) => !reached.has(r.marker))
     .flatMap((r) => r.labels.map((name) => ({ name, why: 'lost', file: `${r.file}, line ${r.line}` })));
-  return [...math, ...lost];
+  return { extra: [...math, ...lost], shorts };
 }
 
 // ── The report ──────────────────────────────────────────────────────────────
@@ -478,7 +536,7 @@ function around(text, at, length) {
   return `\`${words.trim()}\``;
 }
 
-function report(files, extra, missing) {
+function report(files, { extra = [], shorts = [] }, missing) {
   let live = 0;
   const unconverted = [];
   const typed = [];
@@ -502,18 +560,102 @@ function report(files, extra, missing) {
   list(COPY['unconverted-heading'], COPY['unconverted-intro'], [...unconverted, ...extra]
     .map((u) => `- \`${u.name}\` in ${u.file}${u.near ? `: ${u.near}` : ''}. ${COPY[u.why] ?? COPY.other}`));
   list(COPY['typed-heading'], COPY['typed-intro'], typed);
+  if (shorts.length) {
+    lines.push(`### ${COPY['short-heading']}`, '', COPY['short-intro'], '', ...shorts.map((s) => `- \`${s.name}\` in ${s.file}: \`${s.short.replace(/`/g, '')}\``), '');
+  }
   if (missing.length) lines.push(`### ${COPY['inputs-heading']}`, '', ...missing.map((m) => `- \`${m}\``), '');
   return lines.join('\n');
 }
 
-function finish(mapPath, paths) {
+// ── The copy, one file per chapter ──────────────────────────────────────────
+// Each file is named as its chapter will be placed: 00-front-matter for what
+// stands before the first \chapter, NN-<slug> in reading order, 9N-<slug>
+// after \appendix (or inside an appendices environment, whose two ends are
+// taken out so that no file holds half of one). Each keeps the preamble.
+// A Markdown file (pandoc's from Word) is cut on its level-1 headings instead.
+const slugOf = (title) => title.replace(MARKER, ' ').replace(/\\[A-Za-z]+\*?/g, ' ').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48).replace(/-+$/, '');
+
+function split(paths) {
+  const used = new Set();
+  const written = [];
+  let chapter = 0;
+  let appendix = 0;
+  for (const path of paths) {
+    const text = readFileSync(path, 'utf8');
+    const markdown = /\.(md|qmd|markdown)$/i.test(path);
+    const parts = markdown ? markdownParts(path, text) : latexParts(path, text);
+    for (const part of parts) {
+      const number = part.front ? '00' : part.back ? `9${(appendix += 1)}` : String((chapter += 1)).padStart(2, '0');
+      const base = part.front ? '00-front-matter' : `${number}-${part.name}`;
+      let name = base;
+      for (let n = 2; used.has(name); n += 1) name = `${base}-${n}`;
+      used.add(name);
+      const out = join(dirname(path), `${name}.${markdown ? 'qmd' : 'tex'}`);
+      writeFileSync(out, part.text);
+      written.push(out);
+    }
+  }
+  console.log(written.join('\n'));
+}
+
+const fromFile = (path) => slugOf(basename(path).replace(/\.[^.]*$/, '')) || 'chapter';
+
+function markdownParts(path, text) {
+  // code only: a pair of horizontal rules (---) is not a block
+  const code = spans(text).filter((s) => s.type === 'code' && !text.startsWith('---', s.start));
+  const starts = [...text.matchAll(/^# .*$/gm)].map((m) => m.index).filter((at) => !spanAt(code, at));
+  const trim = (t) => `${t.replace(/^\n+|\s+$/g, '')}\n`;
+  const parts = [];
+  const front = text.slice(0, starts[0] ?? text.length);
+  if (!starts.length) parts.push({ name: fromFile(path), text: trim(front) });
+  else if (front.trim()) parts.push({ front: true, text: trim(front) });
+  starts.forEach((at, i) => {
+    const title = text.slice(at + 2, text.indexOf('\n', at) < 0 ? text.length : text.indexOf('\n', at)).replace(/\s*\{[^{}]*\}\s*$/, '');
+    parts.push({ name: slugOf(title) || 'chapter', text: trim(text.slice(at, starts[i + 1] ?? text.length)) });
+  });
+  return parts;
+}
+
+function latexParts(path, text) {
+  const seen = visible(text);
+  const begin = seen.indexOf('\\begin{document}');
+  const from = begin < 0 ? 0 : begin + '\\begin{document}'.length;
+  const close = seen.lastIndexOf('\\end{document}');
+  const to = close < from ? text.length : close;
+  const preamble = begin < 0 ? '' : text.slice(0, begin);
+  const appendixAt = [...seen.slice(from, to).matchAll(/\\appendix(?![A-Za-z])|\\begin\{appendices\}/g)].map((m) => from + m.index)[0] ?? Infinity;
+  const starts = [...seen.slice(0, to).matchAll(/\\chapter(?![A-Za-z])/g)].map((m) => m.index).filter((at) => at >= from);
+  const parts = [];
+  const front = text.slice(from, starts[0] ?? to);
+  if (!starts.length) parts.push({ name: fromFile(path), text: front, back: false });
+  else if (seen.slice(from, starts[0]).replace(SILENT, '').trim()) parts.push({ front: true, text: front });
+  starts.forEach((at, i) => {
+    const title = argument(seen, at + '\\chapter'.length);
+    parts.push({
+      name: (title && slugOf(text.slice(title.open + 1, title.close))) || 'chapter',
+      text: text.slice(at, starts[i + 1] ?? to),
+      back: at > appendixAt,
+    });
+  });
+  for (const part of parts) {
+    const body = part.text.replace(/\\(begin|end)\{appendices\}/g, '').replace(/^\n+|\s+$/g, '');
+    part.text = `${preamble}\\begin{document}\n${body}\n\\end{document}\n`;
+  }
+  return parts;
+}
+
+function finish(mapPath, paths, reportPath) {
   if (mapPath && !mayRead(resolve(mapPath))) fail(`${mapPath} is not read: it is missing, a link, or under raw/private/.`);
   const map = mapPath ? JSON.parse(readFileSync(mapPath, 'utf8')) : { labels: {}, refs: [], missing: [] };
   const files = paths.map((path) => ({ path, name: basename(path), text: readFileSync(path, 'utf8') }));
   const before = files.map((f) => f.text);
-  const extra = mapPath ? convert(files, map) : [];
+  const found = mapPath ? convert(files, map) : {};
   files.forEach((f, i) => { if (f.text !== before[i]) writeFileSync(f.path, f.text); });
-  console.log(report(files, extra, map.missing));
+  const section = report(files, found, map.missing);
+  // kept for the import report, beside the printed copy
+  if (reportPath) writeFileSync(reportPath, `${section}\n`);
+  console.log(section);
 }
 
 // ── Command line ────────────────────────────────────────────────────────────
@@ -540,14 +682,22 @@ if (mode === 'prepare' && args.length > 1) {
   const [folder, ...sources] = args;
   outsideRaw(folder);
   prepare(folder, sources);
+} else if (mode === 'split' && args.length) {
+  for (const file of args) {
+    outsideRaw(file);
+    if (!mayRead(resolve(file))) fail(`${file} is not read: it is missing, a link, or under raw/private/.`);
+  }
+  split(args);
 } else if (mode === 'finish' && args.length) {
-  const mapPath = args[0] === '--map' ? args[1] : null;
-  const files = mapPath ? args.slice(2) : args;
+  const options = {};
+  while (['--map', '--report'].includes(args[0])) options[args.shift()] = args.shift();
+  const files = args;
   if (!files.length) fail('finish: name the converted files.');
   files.forEach(outsideRaw);
-  const hidden = files.find((file) => isPrivate(resolve(file)) || (existsSync(file) && isPrivate(realpathSync(file))));
+  const hidden = [...files, options['--report']].filter(Boolean).find((file) => isPrivate(resolve(file)) || (existsSync(file) && isPrivate(realpathSync(file))));
   if (hidden) fail(`${hidden} is not read: it is under raw/private/.`);
-  finish(mapPath, files);
+  if (options['--report']) outsideRaw(options['--report']);
+  finish(options['--map'] ?? null, files, options['--report']);
 } else {
-  fail('usage: node tools/crossrefs.mjs prepare <folder> <source.tex> ... | finish [--map <folder>/crossrefs.json] <file> ...');
+  fail('usage: node tools/crossrefs.mjs prepare <folder> <source.tex> ... | split <folder>/<source.tex> ... | finish [--map <folder>/crossrefs.json] [--report <file>] <file> ...');
 }

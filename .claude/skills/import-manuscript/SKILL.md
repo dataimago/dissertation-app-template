@@ -75,44 +75,63 @@ the reference for what "v1.0 looked like".
 section): when a table is renumbered, the sentence that cites it must follow.
 pandoc alone does not do this: it writes the number a `\ref` had in the
 original, and drops `\cref` and `\pageref` without a word.
-`tools/crossrefs.mjs` does it, in two steps around the conversion. Convert into
-a scratch folder outside `raw/` and the book, and place the chapters (§3) only
-after the second step.
+`tools/crossrefs.mjs` does it, in two steps around the conversion. Convert in
+the scratch folder, and place the chapters (§3) only after the second step.
+The scratch folder is `.import-scratch/` at the repository root (the
+`<scratch folder>` in the commands below): it is outside `raw/` and the book,
+the template's `.gitignore` lists it so nothing in it can be committed, and
+it stays put while you wait for the author's answers in §3. Create it if it is
+missing; if it holds files from an earlier run, empty it first.
 
 - **LaTeX / knitr** → first, from the repository root, mark the references:
   `node tools/crossrefs.mjs prepare <scratch folder> <main source file> …`
   (the main `.tex` or `.Rnw` of version 1.0: under `raw/manuscript/`, or in the
   referenced repository, read where it is; if there is no main file, name each
   chapter's file, all in one command). It writes a copy of each to the
-  scratch folder, with the `\input` and `\include` files inside it; convert that
-  copy, never the original. Split it on `\chapter{…}` (front matter before the
-  first chapter; appendices after `\appendix`), one file per chapter named as
-  it will be placed (`NN-<slug>.qmd`, §3), then per chapter:
-  `pandoc -f latex -t markdown+raw_tex-raw_html --wrap=none --bibliography=<bib>`
+  scratch folder, with the files its `\input`, `\include`, `\subfile` and
+  `\import` pull in inside it; convert that copy, never the original. Split
+  the copy into chapters:
+  `node tools/crossrefs.mjs split <scratch folder>/<main file name> …`
+  (every copy `prepare` wrote, by the name and extension it has there, `.tex`
+  or `.Rnw`, in reading order, in one command). It writes
+  one file per chapter beside the copy, each named as it will be placed (§3):
+  `00-front-matter.tex` for what stands before the first `\chapter`,
+  `NN-<slug>.tex` for each chapter in reading order, `9N-<slug>.tex` for each
+  chapter after `\appendix`, and prints their paths. Then convert each one:
+  `pandoc -f latex -t markdown+raw_tex-raw_html --wrap=none --bibliography=<bib> <scratch folder>/NN-<slug>.tex -o <scratch folder>/NN-<slug>.qmd`
   (keep `\cite` as `[@key]`: pandoc's `-t markdown` converts `\cite{a,b}` to
-  `[@a; @b]`). For `.Rnw`, before pandoc turn `<<chunk>>= … @` blocks into
+  `[@a; @b]`; `-raw_html` keeps every table and figure in Markdown, where the
+  next step can label it, and pandoc writes a table no simpler form can hold
+  as a grid table). For `.Rnw`, before pandoc turn `<<chunk>>= … @` blocks into
   ```` ```{r} ```` fences (`knitr::purl`-style) — then, if the book is in this
   repository (`node tools/book-home.mjs` prints `home: app` or `home: referenced`; §3), escape them to
   ```` ```{{r}} ```` so the app's R-free `build-thesis.yml` does not demand
   Rscript (the same `escapeExecutableFences` convention the provisioning hub
   uses); in a new R package's book (`home: package`) leave them executable.
-- **docx** → `pandoc -f docx -t markdown --wrap=none --extract-media=<figures dir>`
-  (the book folder's `figures/`; on the referenced-repository path, where §3
-  creates `thesis/`, convert into a scratch folder and place figures with the
-  bibliography after §3),
-  then split on level-1 headings.
+- **docx** →
+  `pandoc -f docx -t markdown --wrap=none --extract-media=<figures dir> <source file>.docx -o <scratch folder>/<source file>.md`
+  (`<figures dir>` is the book folder's `figures/`; on the referenced-repository
+  path, where §3 creates `thesis/`, it is `<scratch folder>/figures`, and the
+  figures are placed with the bibliography after §3), then split it on its
+  level-1 headings:
+  `node tools/crossrefs.mjs split <scratch folder>/<source file>.md`, which
+  writes `00-front-matter.qmd` and `NN-<slug>.qmd` beside it and prints their
+  paths. A Word file marks no appendix, so rename an appendix among them to
+  `9N-<slug>.qmd`, as §3 places it.
 - **Then the references, for every source.** After a LaTeX or knitr conversion,
   once, with all the chapter and front-matter files together (a reference may
   point into another chapter):
-  `node tools/crossrefs.mjs finish --map <scratch folder>/crossrefs.json <every converted file>`.
+  `node tools/crossrefs.mjs finish --map <scratch folder>/crossrefs.json --report <scratch folder>/crossrefs-report.md <every converted file>`.
   It puts each label on its table, figure, equation or heading
   (`{#tbl-…}`, `{#fig-…}`, `{#eq-…}`, `{#sec-…}`), writes the references as
   Quarto cross-references (`Table [-@tbl-…]` keeps the author's word and takes
   Quarto's number; `@tbl-…` where `\cref` or `\autoref` wrote the word), and
   leaves `??` for one it cannot convert. For Word, Quarto/Markdown and PDF
   sources there is no map: run
-  `node tools/crossrefs.mjs finish <every converted file>`, which changes
-  nothing and lists the numbers typed by hand.
+  `node tools/crossrefs.mjs finish --report <scratch folder>/crossrefs-report.md <every converted file>`,
+  which changes nothing and lists the numbers typed by hand. Either way it
+  prints the `## Cross-references` section of the import report and keeps it
+  in `<scratch folder>/crossrefs-report.md` for §4.
   Never replace a cross-reference, or a `??`, with a number, and do not turn a
   hand-typed number into a reference by guessing which table it means: that is
   the author's to say.
@@ -242,7 +261,7 @@ appendices to `9N-…`. Update `_quarto.yml` `chapters:` to the real list (with
 `index.qmd` first). Add to each chapter's YAML: `version: "1.0"`,
 `derivedFrom: raw/manuscript/<source file>`, `importedAt: <date>`.
 
-Then **append** one sentence to `raw/manuscript/LOCKED.md` so the lock names the
+Then **append** one paragraph to `raw/manuscript/LOCKED.md` so the lock names the
 derivative (the hub wrote the lock at provision time and never names one — a
 derivative did not exist yet):
 
@@ -266,19 +285,23 @@ source used, the chapter map (source → file), what pandoc could not carry
 (custom macros, theorem environments, complex tables,
 `\input` fragments not found), and a checklist of what the author should read
 through. For cross-references, `tools/crossrefs.mjs finish` (§2) has written the
-list: copy the `## Cross-references` section it prints, whole, into
+list: copy the `## Cross-references` section of
+`<scratch folder>/crossrefs-report.md`, whole, into
 `wiki/analyses/manuscript-import.md`. It names every reference that was not
 converted and every number typed by hand. The program finds a typed number only
 after a word such as Table, Figure, Equation, Section, Chapter or Appendix: read
 the chapters for others (a bare "(3)" for an equation, "the second table") and
 add each one you find to that section, by name, with its file. Say there too, in
-one line, that a figure's short caption (`\caption[…]`) may be lost in the
-conversion, and that the author should check the figure captions. Its `type:` is `analysis` and its `sources:` names the files under
+one line, that the short caption (`\caption[…]`) of a figure without a label
+may be lost in the conversion, and that the author should check the figure
+captions (the section names each labelled one that did not come through). Its `type:` is `analysis` and its `sources:` names the files under
 `raw/manuscript/` you converted from; where the dissertation stays in the
 referenced repository, `raw/inventory/corpus-inventory.yaml`. Link it from
 `wiki/index.md`; add an entry to `wiki/log.md`
 (newest first: each entry is added at the top, and no entry is ever changed or removed); add a sources
-page for the manuscript if `/ingest` did not already.
+page for the manuscript if `/ingest` did not already. Once the chapters are
+placed and this note is written, delete `.import-scratch/`: it holds only the
+marked copy and the converted files, which are now in the book.
 
 ## 5. Hand-off
 
