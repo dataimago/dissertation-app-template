@@ -1,4 +1,4 @@
-// @dataimago/css-neutral@0.1.0-alpha.31 dist/quarto/neutral-dark.scss · sha256:a00de9b9ad4bef457dd98874bfbc5897241bd5dc344fc41873e4429f102a899e · generated from tokens; do not edit · restore: npx -p @dataimago/css-neutral@0.1.0-alpha.31 dataimago-sync
+// @dataimago/css-neutral@0.1.0-alpha.32 dist/quarto/neutral-dark.scss · sha256:251fd001eaf55cdffda8384eecd3fab2ba4765acf7511a97311e2c814599e33d · generated from tokens; do not edit · restore: npx -p @dataimago/css-neutral@0.1.0-alpha.32 dataimago-sync
 // neutral dark theme for Quarto 1.11 — generated from the design tokens (tools/formats/quarto.mjs).
 // Bootstrap Sass variables are compile-time sRGB; runtime colours come from the custom properties below.
 
@@ -242,6 +242,14 @@ $text-muted: #a8a29e;
   --color-dataviz-uncertainty-outer: #333333;
   --color-dataviz-uncertainty-union: #6B6B6B;
   --color-dataviz-uncertainty-inner: #D6D6D6;
+  --color-dataviz-sgpc-role-scale-marginal-1: #002a47;
+  --color-dataviz-sgpc-role-scale-marginal-2: #194463;
+  --color-dataviz-sgpc-role-scale-marginal-3: #006ba8;
+  --color-dataviz-sgpc-role-scale-marginal-4: #2988ca;
+  --color-dataviz-sgpc-role-scale-linkage-1: #471b00;
+  --color-dataviz-sgpc-role-scale-linkage-2: #6a310e;
+  --color-dataviz-sgpc-role-scale-linkage-3: #aa4a00;
+  --color-dataviz-sgpc-role-scale-linkage-4: #d65f01;
   --color-dataviz-map-ocean: #042438;
 }
 
